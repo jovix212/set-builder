@@ -233,6 +233,10 @@ body.on-stage { overflow: hidden; }
 .rel .card { margin: 8px 0 0; padding: 10px 12px; }
 .chg { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); }
 .chg:first-child { border-top: 0; }
+.patch { display: flex; align-items: baseline; gap: 8px; padding: 10px 0 4px; border-top: 1px solid var(--line); font-weight: 700; font-size: 14px; }
+.patch:first-child { border-top: 0; padding-top: 2px; }
+.patch + .chg { border-top: 0; }
+.patch .pv { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: 0.02em; }
 .tag { flex: none; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 6px; padding: 2px 7px; margin-top: 2px; min-width: 62px; text-align: center; }
 .tag.new { background: color-mix(in srgb, var(--bar) 22%, transparent); color: var(--bar); }
 .tag.improved { background: color-mix(in srgb, var(--label) 22%, transparent); color: var(--label); }

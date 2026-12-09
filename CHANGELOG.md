@@ -1,25 +1,31 @@
 # Changelog
 
-## v0.07 · 9 Dec 2026 · Bubbly tab bar
-- **New:** pressing the tab bar swells the glass bubble with a springy wobble.
-- **New:** swipe left/right along the tab bar; the bubble follows your finger and snaps to the nearest tab.
-- **Better:** switching tabs slides the bubble across with a little bounce (calmer if Reduce Motion is on).
-
-## v0.06.1 · 9 Dec 2026 · Real glass
-- **Better:** tab bar and set-screen bottom bar redone as liquid glass: clearer blur over the page, bright rim, soft shine, floating shadow.
+Feature releases are 0.0X; fixes and refinements to that feature are 0.0X.Y and listed under it.
 
 ## v0.06 · 9 Dec 2026 · Glass tab bar
+
+### v0.06.2 · Bubbly, swipeable tab bar
+- **Better:** pressing the tab bar swells the glass bubble with a springy wobble.
+- **Better:** swipe left/right along the tab bar; the bubble follows your finger and snaps to the nearest tab.
+- **Better:** switching tabs slides the bubble across with a little bounce (calmer if Reduce Motion is on).
+
+### v0.06.1 · Real glass
+- **Better:** tab bar and set-screen bottom bar redone as liquid glass: clearer blur over the page, bright rim, soft shine, floating shadow.
+
+### v0.06 · First release
 - **Better:** Sets / Songs / Settings moved to a floating frosted-glass tab bar at the bottom centre.
 - **Better:** the set screen's PDF / Go on stage bar uses the same glass look (the tab bar hides there; use ‹ Sets to go back).
 - **Better:** slimmer tab bar in landscape, icon beside label. Hidden on stage.
 
-## v0.05.1 · 9 Dec 2026 · Updates arrive reliably
+## v0.05 · 9 Dec 2026 · Share to another device
+
+### v0.05.1 · Updates arrive reliably
 - **Fixed:** the app checks for a new version every time it is opened or brought back to the front; one reopen is enough.
 - **New:** if an update arrives while you're using the app, a "New version ready · Tap to update" bar appears (never on stage).
 - **New:** "Check for updates" in Settings under the version number.
 - **Fixed:** an update can no longer mix old and new files.
 
-## v0.05 · 9 Dec 2026 · Share to another device
+### v0.05 · First release
 - **New:** share one set (with its songs) by link; the link works for 5, 15 or 30 minutes.
 - **New:** Receive in Settings: paste the link, check the list, Import (merges, removes nothing).
 - **New:** a share link opened in Safari explains how to bring it into the Home Screen app.

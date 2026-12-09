@@ -62,13 +62,14 @@ Than [Em]when we'd [D]first be[G]gun`,
 }
 
 // ---------- version ----------
-const APP_VERSION = '0.07';
+// Versioning (Jx's rule): 0.0X for a new feature Jx asks for; fixes and refinements to it are 0.0X.Y.
+const APP_VERSION = '0.06.2';
 const CHANGELOG = [
   {
-    v: '0.07', date: '2026-12-09', title: 'Bubbly tab bar',
+    v: '0.06.2', date: '2026-12-09', title: 'Bubbly, swipeable tab bar',
     items: [
-      ['new', 'Press the tab bar and the glass bubble swells and wobbles, like iOS.'],
-      ['new', 'Swipe left or right along the tab bar: the bubble follows your finger and snaps to the nearest tab when you let go.'],
+      ['improved', 'Press the tab bar and the glass bubble swells and wobbles, like iOS.'],
+      ['improved', 'Swipe left or right along the tab bar: the bubble follows your finger and snaps to the nearest tab when you let go.'],
       ['improved', 'Switching tabs slides the bubble across with a little bounce.'],
     ],
   },
@@ -1145,6 +1146,19 @@ async function viewReceive(code) {
   };
 }
 
+// Fixes and refinements (0.06.1, 0.06.2) are shown inside their feature release (0.06).
+function releaseGroups() {
+  const groups = [];
+  for (const r of CHANGELOG) {
+    const minor = r.v.split('.').slice(0, 2).join('.');
+    let g = groups.find((x) => x.v === minor);
+    if (!g) groups.push((g = { v: minor, title: r.title, date: r.date, entries: [] }));
+    if (r.v === minor) g.title = r.title;
+    g.entries.push(r);
+  }
+  return groups;
+}
+const fmtDate = (d) => new Date(d + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 function viewChangelog() {
   const label = { new: 'New', improved: 'Better', fixed: 'Fixed', removed: 'Removed' };
   app.innerHTML = `${nav('settings')}
@@ -1152,10 +1166,10 @@ function viewChangelog() {
     <a class="back" href="#/settings">‹ Settings</a>
     <h1>What's new</h1>
     <p class="muted">You're on <b class="keybadge">v${APP_VERSION}</b></p>
-    <ol class="changelog">${CHANGELOG.map((r, i) => `
+    <ol class="changelog">${releaseGroups().map((g, i) => `
       <li class="rel ${i === 0 ? 'latest' : ''}">
-        <div class="rel-head"><span class="vbadge">v${r.v}</span><span class="rel-title">${esc(r.title)}</span><span class="rel-date">${new Date(r.date + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
-        <div class="card">${r.items.map(([t, text]) => `<div class="chg"><span class="tag ${t}">${label[t]}</span><span>${esc(text)}</span></div>`).join('')}</div>
+        <div class="rel-head"><span class="vbadge">v${g.v}</span><span class="rel-title">${esc(g.title)}</span><span class="rel-date">${fmtDate(g.date)}</span></div>
+        <div class="card">${g.entries.map((r) => `${g.entries.length > 1 ? `<div class="patch"><span class="pv">v${r.v}</span>${r.v === g.v ? 'First release' : esc(r.title)}</div>` : ''}${r.items.map(([t, text]) => `<div class="chg"><span class="tag ${t}">${label[t]}</span><span>${esc(text)}</span></div>`).join('')}`).join('')}</div>
       </li>`).join('')}
     </ol>
   </main>`;
