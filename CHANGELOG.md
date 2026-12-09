@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.06 · 9 Dec 2026 · Glass tab bar
+- **Better:** Sets / Songs / Settings moved to a floating frosted-glass tab bar at the bottom centre.
+- **Better:** the set screen's PDF / Go on stage bar uses the same glass look (the tab bar hides there; use ‹ Sets to go back).
+- **Better:** slimmer tab bar in landscape, icon beside label. Hidden on stage.
+
 ## v0.05.1 · 9 Dec 2026 · Updates arrive reliably
 - **Fixed:** the app checks for a new version every time it is opened or brought back to the front; one reopen is enough.
 - **New:** if an update arrives while you're using the app, a "New version ready · Tap to update" bar appears (never on stage).

@@ -62,8 +62,16 @@ Than [Em]when we'd [D]first be[G]gun`,
 }
 
 // ---------- version ----------
-const APP_VERSION = '0.05.1';
+const APP_VERSION = '0.06';
 const CHANGELOG = [
+  {
+    v: '0.06', date: '2026-12-09', title: 'Glass tab bar',
+    items: [
+      ['improved', 'Sets, Songs and Settings moved from the top to a floating glass tab bar at the bottom centre, easy to reach with your thumb.'],
+      ['improved', 'The PDF / Go on stage bar on a set uses the same glass look. Use ‹ Sets at the top to go back from a set.'],
+      ['improved', 'In landscape the tab bar is slimmer, with the icon beside the label.'],
+    ],
+  },
   {
     v: '0.05.1', date: '2026-12-09', title: 'Updates arrive reliably',
     items: [
@@ -228,11 +236,19 @@ function route() {
   return viewHome();
 }
 
+// Floating glass tab bar at the bottom. Hidden on stage and on screens that have their own bottom bar.
+const TAB_ICONS = {
+  sets: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
+  library: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+};
 function nav(active) {
-  return `<nav class="top">
-    <a href="#/" class="${active === 'sets' ? 'on' : ''}">Sets</a>
-    <a href="#/library" class="${active === 'library' ? 'on' : ''}">Songs</a>
-    <a href="#/settings" class="${active === 'settings' ? 'on' : ''}">Settings</a>
+  const tab = (id, href, label) => `<a href="${href}" class="${active === id ? 'on' : ''}"${active === id ? ' aria-current="page"' : ''}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[id]}</svg><span>${label}</span></a>`;
+  return `<nav class="tabbar" aria-label="Main">
+    ${tab('sets', '#/', 'Sets')}
+    ${tab('library', '#/library', 'Songs')}
+    ${tab('settings', '#/settings', 'Settings')}
   </nav>`;
 }
 
