@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.07 · 9 Dec 2026 · Bubbly tab bar
+- **New:** pressing the tab bar swells the glass bubble with a springy wobble.
+- **New:** swipe left/right along the tab bar; the bubble follows your finger and snaps to the nearest tab.
+- **Better:** switching tabs slides the bubble across with a little bounce (calmer if Reduce Motion is on).
+
 ## v0.06.1 · 9 Dec 2026 · Real glass
 - **Better:** tab bar and set-screen bottom bar redone as liquid glass: clearer blur over the page, bright rim, soft shine, floating shadow.
 

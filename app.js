@@ -62,8 +62,16 @@ Than [Em]when we'd [D]first be[G]gun`,
 }
 
 // ---------- version ----------
-const APP_VERSION = '0.06.1';
+const APP_VERSION = '0.07';
 const CHANGELOG = [
+  {
+    v: '0.07', date: '2026-12-09', title: 'Bubbly tab bar',
+    items: [
+      ['new', 'Press the tab bar and the glass bubble swells and wobbles, like iOS.'],
+      ['new', 'Swipe left or right along the tab bar: the bubble follows your finger and snaps to the nearest tab when you let go.'],
+      ['improved', 'Switching tabs slides the bubble across with a little bounce.'],
+    ],
+  },
   {
     v: '0.06.1', date: '2026-12-09', title: 'Real glass',
     items: [
@@ -249,14 +257,105 @@ const TAB_ICONS = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 function nav(active) {
-  const tab = (id, href, label) => `<a href="${href}" class="${active === id ? 'on' : ''}"${active === id ? ' aria-current="page"' : ''}>
+  const tab = (id, href, label) => `<a href="${href}" draggable="false" class="${active === id ? 'on' : ''}"${active === id ? ' aria-current="page"' : ''}>
       <svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[id]}</svg><span>${label}</span></a>`;
-  return `<nav class="tabbar" aria-label="Main">
+  return `<nav class="tabbar" aria-label="Main"><i class="blob" aria-hidden="true"></i>
     ${tab('sets', '#/', 'Sets')}
     ${tab('library', '#/library', 'Songs')}
     ${tab('settings', '#/settings', 'Settings')}
   </nav>`;
 }
+
+// Glass bubble physics. One spring state lives across page changes, so the bubble slides
+// from the old tab to the new one. Press: the bubble swells and wobbles. Drag: it follows
+// your finger (stretching with speed), and on release it snaps to the nearest tab.
+const bubble = { x: null, v: 0, s: 1, sv: 0, tx: 0, ts: 1, w: 0, el: null, bar: null, raf: 0, last: 0 };
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function tabSlots(bar) {
+  return [...bar.querySelectorAll('a')].map((a) => ({ a, x: a.offsetLeft, w: a.offsetWidth }));
+}
+function bubbleTick(t) {
+  const b = bubble;
+  const dt = Math.min(0.032, (t - (b.last || t)) / 1000) || 0.016;
+  b.last = t;
+  if (calmMotion.matches) { b.x = b.tx; b.v = 0; b.s = b.ts; b.sv = 0; }
+  else {
+    const kx = b.dragging ? 900 : 380, cx = b.dragging ? 38 : 22; // slightly bouncy slide
+    b.v += (kx * (b.tx - b.x) - cx * b.v) * dt; b.x += b.v * dt;
+    const ks = 520, cs = 11; // wobbly scale
+    b.sv += (ks * (b.ts - b.s) - cs * b.sv) * dt; b.s += b.sv * dt;
+  }
+  if (b.el) {
+    const stretch = Math.min(0.28, Math.abs(b.v) / 2600); // jelly: stretch along the motion
+    const sx = b.s * (1 + stretch), sy = b.s * (1 - stretch * 0.6) + (b.s - b.ts) * -0.35; // wobble squashes the other way
+    b.el.style.width = b.w + 'px';
+    b.el.style.transform = `translateX(${b.x.toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+  }
+  const moving = Math.abs(b.tx - b.x) > 0.3 || Math.abs(b.v) > 2 || Math.abs(b.ts - b.s) > 0.002 || Math.abs(b.sv) > 0.02;
+  b.raf = moving || b.dragging ? requestAnimationFrame(bubbleTick) : 0;
+  if (!b.raf) b.last = 0;
+}
+function kickBubble() { if (!bubble.raf) bubble.raf = requestAnimationFrame(bubbleTick); }
+function initTabbar(bar) {
+  const b = bubble;
+  b.bar = bar; b.el = $('.blob', bar);
+  const place = () => {
+    const slots = tabSlots(bar);
+    const on = slots.find((t) => t.a.classList.contains('on')) || slots[0];
+    b.w = on.w; b.tx = on.x;
+    if (b.x === null) b.x = on.x;
+    kickBubble();
+  };
+  place();
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    const slots = tabSlots(bar);
+    const r = bar.getBoundingClientRect();
+    const minX = slots[0].x, maxX = slots[slots.length - 1].x;
+    const nearest = (x) => slots.reduce((best, t) => (Math.abs(t.x - x) < Math.abs(best.x - x) ? t : best));
+    const follow = (cx) => {
+      let x = cx - r.left - b.w / 2;
+      if (x < minX) x = minX - Math.sqrt(minX - x) * 2; // rubber band past the ends
+      if (x > maxX) x = maxX + Math.sqrt(x - maxX) * 2;
+      b.tx = x;
+      const hot = nearest(x);
+      slots.forEach((t) => t.a.classList.toggle('hot', t === hot));
+    };
+    b.dragging = true; b.ts = 1.32; b.sv += 3; // swell with a little kick
+    bar.classList.add('dragging');
+    bar.setPointerCapture(e.pointerId);
+    follow(e.clientX);
+    kickBubble();
+    const move = (ev) => follow(ev.clientX);
+    const end = (ev) => {
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('pointerup', end);
+      bar.removeEventListener('pointercancel', end);
+      b.dragging = false; b.ts = 1; b.sv -= 4; // let go: settles with a wobble
+      bar.classList.remove('dragging');
+      slots.forEach((t) => t.a.classList.remove('hot'));
+      const target = ev.type === 'pointercancel' ? slots.find((t) => t.a.classList.contains('on')) : nearest(b.tx);
+      b.tx = target.x;
+      kickBubble();
+      if (target && !target.a.classList.contains('on')) {
+        if (navigator.vibrate) navigator.vibrate(8);
+        location.hash = target.a.getAttribute('href');
+      }
+    };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+  });
+  bar.addEventListener('dragstart', (e) => e.preventDefault());
+  // the pointer handler does the navigation; keep links working for keyboards
+  bar.addEventListener('click', (e) => { if (e.detail > 0) e.preventDefault(); });
+}
+new MutationObserver(() => {
+  const bar = $('.tabbar', app);
+  if (bar && bar !== bubble.bar) initTabbar(bar);
+  if (!bar) bubble.bar = bubble.el = null;
+}).observe(document.getElementById('app'), { childList: true });
+addEventListener('resize', () => { if (bubble.bar) { const on = tabSlots(bubble.bar).find((t) => t.a.classList.contains('on')); if (on) { bubble.w = on.w; bubble.tx = bubble.x = on.x; kickBubble(); } } });
 
 // ---------- home: sets ----------
 function viewHome() {
