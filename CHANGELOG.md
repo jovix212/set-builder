@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.06.1 · 9 Dec 2026 · Real glass
+- **Better:** tab bar and set-screen bottom bar redone as liquid glass: clearer blur over the page, bright rim, soft shine, floating shadow.
+
 ## v0.06 · 9 Dec 2026 · Glass tab bar
 - **Better:** Sets / Songs / Settings moved to a floating frosted-glass tab bar at the bottom centre.
 - **Better:** the set screen's PDF / Go on stage bar uses the same glass look (the tab bar hides there; use ‹ Sets to go back).

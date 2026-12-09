@@ -62,8 +62,14 @@ Than [Em]when we'd [D]first be[G]gun`,
 }
 
 // ---------- version ----------
-const APP_VERSION = '0.06';
+const APP_VERSION = '0.06.1';
 const CHANGELOG = [
+  {
+    v: '0.06.1', date: '2026-12-09', title: 'Real glass',
+    items: [
+      ['improved', 'The tab bar and the set screen\'s bottom bar look like iOS liquid glass: clear and blurred over the page, with a bright rim, a soft shine and a floating shadow.'],
+    ],
+  },
   {
     v: '0.06', date: '2026-12-09', title: 'Glass tab bar',
     items: [

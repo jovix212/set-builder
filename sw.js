@@ -1,6 +1,6 @@
 // Offline cache for Set Builder. Bump VERSION on every release (keep in step with APP_VERSION in app.js).
 // Each version has its own cache, filled in one go at install, so the app never mixes old and new files.
-const VERSION = 'sb-0.06';
+const VERSION = 'sb-0.06.1';
 const FILES = ['./', './index.html', './style.css', './app.js', './lib.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (e) => {
   // cache: 'reload' skips the browser's HTTP cache (GitHub Pages keeps files for 10 minutes),
