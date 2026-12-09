@@ -63,8 +63,14 @@ Than [Em]when we'd [D]first be[G]gun`,
 
 // ---------- version ----------
 // Versioning (Jx's rule): 0.0X for a new feature Jx asks for; fixes and refinements to it are 0.0X.Y.
-const APP_VERSION = '0.06.2';
+const APP_VERSION = '0.06.3';
 const CHANGELOG = [
+  {
+    v: '0.06.3', date: '2026-12-09', title: 'Tab bar at the same height everywhere',
+    items: [
+      ['fixed', 'In the Home Screen app the tab bar sat higher on Sets and Songs than on Settings. It now sits at the same spot, just above the bottom of the screen, on every tab.'],
+    ],
+  },
   {
     v: '0.06.2', date: '2026-12-09', title: 'Bubbly, swipeable tab bar',
     items: [
@@ -1189,6 +1195,19 @@ function cleanupEmpty() {
   saveSongs();
   saveSets();
 }
+// ---------- Home Screen app: keep bottom bars at the same height on every screen ----------
+function fitScreenHeight() {
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  document.documentElement.classList.toggle('standalone', standalone);
+  if (!standalone) return;
+  const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height);
+  const h = innerWidth > innerHeight ? short : long;
+  document.documentElement.style.setProperty('--screen-h', Math.max(h, innerHeight) + 'px');
+}
+fitScreenHeight();
+addEventListener('resize', fitScreenHeight);
+addEventListener('orientationchange', () => setTimeout(fitScreenHeight, 300));
+
 // ---------- updates ----------
 // The app asks for a new version every time it is opened or brought back to the front.
 // If one arrives within a few seconds of opening, it reloads straight away (one reopen is enough).

@@ -4,6 +4,9 @@ Feature releases are 0.0X; fixes and refinements to that feature are 0.0X.Y and 
 
 ## v0.06 · 9 Dec 2026 · Glass tab bar
 
+### v0.06.3 · Tab bar at the same height everywhere
+- **Fixed:** in the Home Screen app the tab bar sat higher on short pages (Sets, Songs) than on Settings; it now sits at the same spot on every tab.
+
 ### v0.06.2 · Bubbly, swipeable tab bar
 - **Better:** pressing the tab bar swells the glass bubble with a springy wobble.
 - **Better:** swipe left/right along the tab bar; the bubble follows your finger and snaps to the nearest tab.

@@ -149,6 +149,10 @@ h2 { font-size: 18px; margin: 0 0 6px; }
 
 /* ---------- stage ---------- */
 body.on-stage { overflow: hidden; }
+/* Home Screen app: iOS only places fixed bars at the true bottom of the screen when the page is at
+   least screen-tall. Short pages (a few sets or songs) used to leave the tab bar sitting higher.
+   --screen-h is set in app.js for the Home Screen app only. */
+html.standalone body:not(.on-stage) { min-height: var(--screen-h, 100vh); }
 .stage { position: fixed; inset: 0; background: var(--bg); user-select: none; -webkit-user-select: none; }
 .spage { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + 14px); }
 .spage header { display: flex; align-items: baseline; gap: 14px; }
