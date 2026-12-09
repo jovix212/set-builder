@@ -62,8 +62,18 @@ Than [Em]when we'd [D]first be[G]gun`,
 }
 
 // ---------- version ----------
-const APP_VERSION = '0.03';
+const APP_VERSION = '0.04';
 const CHANGELOG = [
+  {
+    v: '0.04', date: '2026-12-09', title: 'Stage buttons and cleaner chords',
+    items: [
+      ['new', 'Round buttons at the bottom of the stage: ✕ exit, − key down, + key up.'],
+      ['new', 'The header shows how far you transposed on stage, like +2.'],
+      ['improved', 'Chords look like a printed chart: B♭, F♯m⁷, Gsus⁴, D/F♯.'],
+      ['fixed', 'Intro and bar lines such as | G / / / | D | sit on one tidy row instead of looking scrambled.'],
+      ['removed', 'The hidden middle-tap menu (replaced by the buttons).'],
+    ],
+  },
   {
     v: '0.03', date: '2026-12-09', title: 'Cleaner charts, full screen',
     items: [
@@ -110,8 +120,8 @@ function keyOptions(selected, placeholder = 'Key') {
   const name = sel ? sel.name : '';
   return (
     `<option value="">${placeholder}</option>` +
-    `<optgroup label="Major">${KEYS.map((k) => `<option ${k === name ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>` +
-    `<optgroup label="Minor">${MINOR_KEYS.map((k) => `<option ${k === name ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>`
+    `<optgroup label="Major">${KEYS.map((k) => `<option value="${k}" ${k === name ? 'selected' : ''}>${keyText(k)}</option>`).join('')}</optgroup>` +
+    `<optgroup label="Minor">${MINOR_KEYS.map((k) => `<option value="${k}" ${k === name ? 'selected' : ''}>${keyText(k)}</option>`).join('')}</optgroup>`
   );
 }
 function shiftKey(key, semis) {
@@ -152,6 +162,27 @@ function afterFonts(fn) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(fn));
   setTimeout(fn, 400);
 }
+
+// Chord display: B♭, F♯m⁷ style. Accidentals and extensions in superscript; "m" stays normal.
+const ACC = (a) => (a === 'b' ? '♭' : a === '#' ? '♯' : '');
+function fmtNote(n) {
+  return esc(n[0]) + (n[1] ? `<sup class="acc">${ACC(n[1])}</sup>` : '');
+}
+function fmtChord(chord) {
+  const c = L.parseChord(chord);
+  if (!c) return esc(chord);
+  let q = c.quality, minor = '';
+  const mm = /^(m(?!aj)|min|mi(?!n))/.exec(q);
+  if (mm) { minor = 'm'; q = q.slice(mm[0].length); }
+  const ext = q ? `<sup class="ext">${esc(q.replace(/#/g, '♯').replace(/b(?=\d)/g, '♭'))}</sup>` : '';
+  return fmtNote(c.root) + minor + ext + (c.bass ? '/' + fmtNote(c.bass) : '');
+}
+function fmtKey(k) {
+  const p = L.parseKey(k);
+  if (!p) return esc(k || '');
+  return fmtNote(p.name.replace(/m$/, '')) + (p.minor ? 'm' : '');
+}
+const keyText = (k) => (k || '').replace(/^([A-G])b/, '$1♭').replace(/^([A-G])#/, '$1♯');
 
 // ---------- router ----------
 const app = $('#app');
@@ -516,15 +547,19 @@ function renderLine(ln, semis, flats, opts) {
   if (ln.kind === 'blank') return '<div class="gap"></div>';
   if (ln.kind === 'comment') return `<div class="cue">${esc(ln.text)}</div>`;
   if (ln.kind === 'tr') return opts.secondLang === false ? '' : `<div class="tr">${esc(ln.text)}</div>`;
-  if (ln.kind === 'chords')
-    return `<div class="ln chords-only">${ln.segs
-      .filter((s) => s.chord)
-      .map((s) => `<span class="c">${esc(L.transposeChord(s.chord, semis, flats))}</span>`)
-      .join('')}</div>`;
+  if (ln.kind === 'chords') {
+    // chords with bar symbols (| / x2) on one row, evenly spaced
+    const parts = [];
+    for (const sg of ln.segs) {
+      if (sg.chord) parts.push(`<span class="c">${fmtChord(L.transposeChord(sg.chord, semis, flats))}</span>`);
+      for (const tok of (sg.text || '').trim().split(/\s+/).filter(Boolean)) parts.push(`<span class="sym">${esc(tok)}</span>`);
+    }
+    return `<div class="ln chords-only">${parts.join('')}</div>`;
+  }
   const has = ln.segs.some((s) => s.chord);
   if (!has) return `<div class="ln"><span class="t">${esc(ln.segs.map((s) => s.text).join(''))}</span></div>`;
   return `<div class="ln has">${ln.segs
-    .map((s) => `<span class="sg"><span class="c">${s.chord ? esc(L.transposeChord(s.chord, semis, flats)) : ''}</span><span class="t">${esc(s.text) || (s.chord ? '&nbsp;' : '')}</span></span>`)
+    .map((s) => `<span class="sg"><span class="c">${s.chord ? fmtChord(L.transposeChord(s.chord, semis, flats)) : ''}</span><span class="t">${esc(s.text) || (s.chord ? '&nbsp;' : '')}</span></span>`)
     .join('')}</div>`;
 }
 
@@ -535,9 +570,9 @@ function renderBlocks(blocks, opts = {}) {
     .map((b) => {
       if (b.kind === 'note') return `<div class="blk note ${b.unknown ? 'unk' : ''}">${esc(b.text)}</div>`;
       if (b.kind === 'keychange')
-        return `<div class="blk keychange">↑ Key ${esc(b.key)}${b.leadIn.length ? ` <span class="lead">via ${b.leadIn.map(esc).join(' ')}</span>` : ''}${b.cues.map((c) => ` <span class="cuechip">${esc(c)}</span>`).join('')}</div>`;
+        return `<div class="blk keychange">↑ Key ${fmtKey(b.key)}${b.leadIn.length ? ` <span class="lead">via ${b.leadIn.map(fmtChord).join(' ')}</span>` : ''}${b.cues.map((c) => ` <span class="cuechip">${esc(c)}</span>`).join('')}</div>`;
       if (b.kind === 'bar') {
-        const chords = b.chords.map((cs, i) => `<span class="prog"><span class="c">${cs.map(esc).join(' ')}</span> <span class="nums">${esc(b.progressions[i].split('').join(' '))}</span></span>`).join(' <span class="muted">/</span> ');
+        const chords = b.chords.map((cs, i) => `<span class="prog"><span class="c">${cs.map(fmtChord).join(' ')}</span> <span class="nums">${esc(b.progressions[i].split('').join(' '))}</span></span>`).join(' <span class="muted">/</span> ');
         return `<div class="blk bar">${b.label ? `<span class="lbl">${esc(b.label)}</span> ` : ''}${b.cues.map((c) => `<span class="cuechip">${esc(c)}</span>`).join(' ')} ${chords}${b.mult > 1 ? ` <span class="mult">×${b.mult}</span>` : ''}${b.note ? ` <span class="noteinline">(${esc(b.note)})</span>` : ''}</div>`;
       }
       // section
@@ -620,6 +655,13 @@ function layoutStage(box, minSize, readSize) {
   return 'v';
 }
 
+function stageButtons(withKey) {
+  return `<div class="ctrls">
+    <button class="rb" data-act="exit" aria-label="Exit">✕</button>
+    ${withKey ? '<button class="rb" data-act="down" aria-label="Key down">−</button><button class="rb" data-act="up" aria-label="Key up">+</button>' : ''}
+  </div>`;
+}
+
 function songPage(set, i, opts = {}) {
   const it = set.songs[i];
   const song = songById(it.songId);
@@ -630,8 +672,9 @@ function songPage(set, i, opts = {}) {
   const key = it.key || song.key;
   const items = (it.flowText || '').split('\n').flatMap(L.parseFlowLine);
   const blocks = L.resolveFlow(song, items, key);
-  const strip = L.flowStrip(blocks).map((t) => `<span class="chip">${esc(t)}</span>`).join('<span class="arrow">›</span>');
-  const meta = [`Key ${esc(key)}`, song.key && song.key !== key ? `orig ${esc(song.key)}` : '', song.tempo ? `${esc(song.tempo)} bpm` : ''].filter(Boolean).join(' · ');
+  const strip = L.flowStrip(blocks).map((t) => `<span class="chip">${t.startsWith('↑') ? '↑' + fmtKey(t.slice(1)) : esc(t)}</span>`).join('<span class="arrow">›</span>');
+  const sh = opts.shift || 0;
+  const meta = [`Key ${fmtKey(key)}${sh ? ` <span class="shift">${sh > 0 ? '+' : '−'}${Math.abs(sh)}</span>` : ''}`, song.key && song.key !== key ? `orig ${fmtKey(song.key)}` : '', song.tempo ? `${esc(song.tempo)} bpm` : ''].filter(Boolean).join(' · ');
   return `<section class="spage">
     <header>
       <div class="ttl">${esc(song.title)}${song.aka && song.aka.length ? ` <span class="aka">${esc(song.aka[0])}</span>` : ''}</div>
@@ -640,7 +683,7 @@ function songPage(set, i, opts = {}) {
     </header>
     <div class="flowstrip">${strip}</div>
     <div class="fit"><div class="inner">${renderBlocks(blocks, opts)}</div></div>
-    <footer><span>${song.source ? esc(shortSource(song.source)) : ''}</span><span class="more"></span><span>${nextSong ? `Next: <b>${esc(nextSong.title)}</b> (${esc(next.key || nextSong.key)})` : 'End of set'}</span></footer>
+    <footer><span class="fl">${song.source ? esc(shortSource(song.source)) : ''}</span>${opts.controls ? stageButtons(true) : ''}<span class="fr"><span class="more"></span>${nextSong ? `Next: <b>${esc(nextSong.title)}</b> (${fmtKey(next.key || nextSong.key)})` : 'End of set'}</span></footer>
   </section>`;
 }
 function shortSource(s) {
@@ -651,7 +694,7 @@ function shortSource(s) {
   }
 }
 
-function overviewPage(set) {
+function overviewPage(set, opts = {}) {
   return `<section class="spage overview">
     <header><div class="ttl">${esc(set.name)}</div><div class="meta">${esc(set.date || '')}</div><div class="pos">Set</div></header>
     <div class="fit"><div class="inner"><ol class="setlist">${set.songs
@@ -659,10 +702,10 @@ function overviewPage(set) {
         const s = songById(it.songId);
         const items = (it.flowText || '').split('\n').flatMap(L.parseFlowLine);
         const strip = s ? L.flowStrip(L.resolveFlow(s, items, it.key || s.key)).join(' ') : '';
-        return `<li><b>${esc(s ? s.title : it.titleHint || '?')}</b> <span class="keybadge">${esc(it.key || (s && s.key) || '')}</span><div class="muted">${esc(strip)}</div></li>`;
+        return `<li><b>${esc(s ? s.title : it.titleHint || '?')}</b> <span class="keybadge">${fmtKey(it.key || (s && s.key) || '')}</span><div class="muted">${esc(strip)}</div></li>`;
       })
       .join('')}</ol></div></div>
-    <footer><span>Pedal or tap the right side for the first song</span><span></span></footer>
+    <footer><span class="fl">Tap the right side or swipe for the first song</span>${opts.controls ? stageButtons(false) : ''}<span class="fr"></span></footer>
   </section>`;
 }
 
@@ -689,13 +732,17 @@ function viewStage(id, page) {
   const total = set.songs.length + 1; // page 0 = overview
   page = Math.max(0, Math.min(page, total - 1));
   let scrollMode = 'fit';
+  // key each song had when the stage opened, to show "+2" after transposing live
+  const baseKeys = set.songs.map((it) => it.key || (songById(it.songId) || {}).key || '');
+  const keyShift = (i) => {
+    const a = L.parseKey(baseKeys[i]), b = L.parseKey(set.songs[i].key);
+    if (!a || !b) return 0;
+    let d = (((b.index - a.index) % 12) + 12) % 12;
+    return d > 6 ? d - 12 : d;
+  };
   const draw = () => {
-    app.innerHTML = `<div class="stage">${page === 0 ? overviewPage(set) : songPage(set, page - 1)}
-      <div class="toolbar hidden">
-        <a class="button" href="#/set/${set.id}">✕ Exit</a>
-        ${page > 0 ? `<button id="kdown">Key −</button><button id="kup">Key +</button>` : ''}
-        <button id="theme">${settings.theme === 'dark' ? 'Light' : 'Dark'}</button>
-      </div></div>`;
+    const shift = page > 0 ? keyShift(page - 1) : 0;
+    app.innerHTML = `<div class="stage">${page === 0 ? overviewPage(set, { controls: true }) : songPage(set, page - 1, { controls: true, shift })}</div>`;
     const box = $('.fit', app);
     const doLayout = () => (scrollMode = box ? layoutStage(box, isPhone() ? 14 : 12, isPhone() ? 17 : 20) : 'fit');
     doLayout();
@@ -710,22 +757,23 @@ function viewStage(id, page) {
       box.addEventListener('scroll', upd, { passive: true });
       upd();
     }
-    const tb = $('.toolbar');
-    tb.onclick = (e) => e.stopPropagation();
-    if ($('#kup', tb)) {
-      const it = set.songs[page - 1];
-      const s = songById(it.songId);
-      const change = (n) => { it.key = shiftKey(it.key || (s && s.key), n); saveSets(); draw(); $('.toolbar').classList.remove('hidden'); };
-      $('#kup', tb).onclick = () => change(1);
-      $('#kdown', tb).onclick = () => change(-1);
-    }
-    $('#theme', tb).onclick = () => { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(); draw(); $('.toolbar').classList.remove('hidden'); };
+    app.querySelectorAll('.rb').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const act = b.dataset.act;
+        if (act === 'exit') return go('#/set/' + set.id);
+        const it = set.songs[page - 1];
+        const so = songById(it.songId);
+        it.key = shiftKey(it.key || (so && so.key), act === 'up' ? 1 : -1);
+        saveSets();
+        draw();
+      };
+    });
     $('.stage').onclick = (e) => {
       if (e.target.closest('a,button,select')) return;
       const x = e.clientX / window.innerWidth;
-      if (x < 0.28) step(-1);
-      else if (x > 0.72) step(1);
-      else $('.toolbar').classList.toggle('hidden');
+      if (x < 0.35) step(-1);
+      else if (x > 0.65) step(1);
     };
   };
   const show = (p) => {
@@ -819,7 +867,7 @@ function viewSettings() {
     </div>
     <div class="card">
       <h2>On stage</h2>
-      <p class="muted">Tap the right side of the screen (or swipe left) for the next song, the left side for the previous one, and the middle for Exit, Key −/+ and theme. On a phone, a long song scrolls; a pedal or the down arrow scrolls first, then moves to the next song. The screen stays awake while on stage.</p>
+      <p class="muted">Tap the right side of the screen (or swipe left) for the next song and the left side for the previous one. The round buttons at the bottom are ✕ exit, − key down and + key up; the header shows how far you moved, like +2. A long song pages first, then moves on. The screen stays awake while on stage.</p>
     </div>
     <p class="version muted">Set Builder <span class="vnum">v${APP_VERSION}</span> · <a href="#/changelog">What's new</a></p>
   </main>`;

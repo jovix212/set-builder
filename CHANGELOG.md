@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.04 · 9 Dec 2026 · Stage buttons and cleaner chords
+- **New:** round buttons on stage: ✕ exit, − key down, + key up.
+- **New:** header shows how far you transposed on stage (e.g. +2).
+- **Better:** chord typography: B♭, F♯m⁷, Gsus⁴, D/F♯.
+- **Fixed:** intro/bar lines like | G / / / | D | render on one tidy row.
+- **Removed:** hidden middle-tap menu.
+
 ## v0.03 · 9 Dec 2026 · Cleaner charts, full screen
 - **Fixed:** lines are never cut or wrapped; every line keeps the original chart's break.
 - **Fixed:** sections played again are shown in full.

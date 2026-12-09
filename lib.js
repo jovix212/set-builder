@@ -469,6 +469,8 @@ export function parseLine(text) {
   const hasChords = segs.some((s) => s.chord);
   const lyricText = segs.map((s) => s.text).join('');
   if (hasChords && !lyricText.trim()) return { kind: 'chords', segs };
+  // bar lines like "| [G] / / / | [D] |" or "|| [G] | [D] ||": chords and bar symbols on one row
+  if (hasChords && /^[\s|/\\:.\-–—x×0-9()%]*$/i.test(lyricText)) return { kind: 'chords', segs, bars: true };
   if (!hasChords) return { kind: 'lyric', segs: [{ chord: null, text }] };
   return { kind: 'lyric', segs };
 }
