@@ -71,10 +71,20 @@ const s2 = { id: 's2', title: 'River Song', aka: ['江河之歌'], key: 'E', bod
 [A]Bridge [B]line [C#m]repeat
 {c: Instrumental}
 [E] [B] [C#m] [A]`};
-const songs = [s1, s2];
+const s0 = { id: 's0', title: 'Amazing Grace', aka: ['奇异恩典'], artist: 'John Newton', key: 'G', body: `{c: Verse 1}
+A[G]mazing [G7]grace how [C]sweet the [G]sound
+That [G]saved a wretch like [D]me
+I [G]once was [G7]lost but [C]now am [G]found
+Was [Em]blind but [D]now I [G]see
+
+{c: Verse 2}
+'Twas [G]grace that [G7]taught my [C]heart to [G]fear
+And [G]grace my fears re[D]lieved` };
+const songs = [s0, s1, s2];
 const p1 = L.parseFlowMessage(MSG1, songs), p2 = L.parseFlowMessage(MSG2, songs);
 const set = { id: 'set1', name: 'Test Sunday', date: '2026-12-13', songs: [
   { songId: 's1', key: 'D', flowText: p1[0].items.map(i=>i.raw).join('\n') },
+  { songId: 's0', key: 'A', flowText: '' },
   { songId: 's2', key: 'F', flowText: p2[0].items.map(i=>i.raw).join('\n') },
 ]};
 localStorage.setItem('sb.songs', JSON.stringify(songs));

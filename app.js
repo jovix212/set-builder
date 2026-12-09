@@ -69,13 +69,13 @@ const songById = (id) => songs.find((s) => s.id === id);
 const setById = (id) => sets.find((s) => s.id === id);
 const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const MINOR_KEYS = KEYS.map((k) => L.keyFromIndex(L.parseKey(k).index, true).name);
-function keyOptions(selected) {
+function keyOptions(selected, placeholder = 'Key') {
   const sel = L.parseKey(selected);
   const name = sel ? sel.name : '';
   return (
-    `<option value="">Key…</option>` +
-    KEYS.map((k) => `<option ${k === name ? 'selected' : ''}>${k}</option>`).join('') +
-    MINOR_KEYS.map((k) => `<option ${k === name ? 'selected' : ''}>${k}</option>`).join('')
+    `<option value="">${placeholder}</option>` +
+    `<optgroup label="Major">${KEYS.map((k) => `<option ${k === name ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>` +
+    `<optgroup label="Minor">${MINOR_KEYS.map((k) => `<option ${k === name ? 'selected' : ''}>${k}</option>`).join('')}</optgroup>`
   );
 }
 function shiftKey(key, semis) {
@@ -83,32 +83,51 @@ function shiftKey(key, semis) {
   if (!k) return key;
   return L.keyFromIndex(k.index + semis, k.minor).name;
 }
+function keyStepper(cls, key) {
+  return `<div class="stepper ${cls}">
+    <button class="icon kdown" aria-label="Key down">−</button>
+    <select class="kpick" aria-label="Key">${keyOptions(key)}</select>
+    <button class="icon kup" aria-label="Key up">+</button>
+  </div>`;
+}
+function wireStepper(el, get, set) {
+  $('.kdown', el).onclick = () => { if (get()) set(shiftKey(get(), -1)); };
+  $('.kup', el).onclick = () => { if (get()) set(shiftKey(get(), 1)); };
+  $('.kpick', el).onchange = (e) => set(e.target.value);
+}
 function sortedSongs() {
   return [...songs].sort((a, b) => a.title.localeCompare(b.title));
-}
-function findSongByTitle(title) {
-  const n = L.normTitle(title || '');
-  if (!n) return null;
-  return songs.find((s) => [s.title, ...(s.aka || [])].some((t) => L.normTitle(t) === n)) || null;
 }
 function applyTheme() {
   document.documentElement.dataset.theme = settings.theme;
 }
+function confirmInline(btn, text) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = '1';
+  const old = btn.textContent;
+  btn.textContent = text;
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 2500);
+  return false;
+}
+const flowItems = (text) => (text || '').split('\n').flatMap(L.parseFlowLine);
 
 // ---------- router ----------
 const app = $('#app');
 window.addEventListener('hashchange', route);
 function go(h) {
-  location.hash = h;
+  if (location.hash === h) route();
+  else location.hash = h;
 }
 function route() {
   stopStage();
+  cleanupEmpty();
   applyTheme();
-  const parts = location.hash.replace(/^#\/?/, '').split('/');
-  const [view, a, b] = parts;
+  window.scrollTo(0, 0);
+  const [view, a, b] = location.hash.replace(/^#\/?/, '').split('/');
   if (view === 'library') return viewLibrary();
   if (view === 'song') return viewSong(a, b);
   if (view === 'set') return viewSet(a);
+  if (view === 'add') return viewAdd(a);
   if (view === 'stage') return viewStage(a, +b || 0);
   if (view === 'print') return viewPrint(a);
   if (view === 'settings') return viewSettings();
@@ -128,13 +147,13 @@ function viewHome() {
   const list = [...sets].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   app.innerHTML = `${nav('sets')}
   <main class="page">
-    <div class="row between"><h1>Sets</h1><button class="primary" id="new">New set</button></div>
-    ${list.length ? '' : '<p class="muted">No sets yet. Start one, then paste the flow your worship leader sent.</p>'}
-    <ul class="cards">${list
+    <div class="pagehead"><h1>Sets</h1><button class="primary" id="new">＋ New set</button></div>
+    ${list.length ? '' : '<p class="muted">No sets yet. Make one for the next service, then add the songs.</p>'}
+    <ul class="list">${list
       .map(
-        (s) => `<li class="card row between">
-        <a href="#/set/${s.id}"><b>${esc(s.name || 'Untitled set')}</b><br><span class="muted">${esc(s.date || '')} · ${s.songs.length} songs</span></a>
-        <a class="button primary" href="#/stage/${s.id}/0">Stage ▶</a></li>`
+        (s) => `<li><a class="item" href="#/set/${s.id}">
+          <span class="item-main"><b>${esc(s.name || 'Untitled set')}</b><span class="muted">${esc(s.date || '')} · ${s.songs.length} song${s.songs.length === 1 ? '' : 's'}</span></span>
+          <span class="chev">›</span></a></li>`
       )
       .join('')}</ul>
   </main>`;
@@ -151,99 +170,56 @@ function nextSunday() {
   return d.toISOString().slice(0, 10);
 }
 
-// ---------- set builder ----------
+// ---------- set ----------
+const openFlow = new Set(); // "setId:index" of flow editors left open
 function viewSet(id) {
   const set = setById(id);
   if (!set) return go('#/');
-  const songOpts = (sel) =>
-    `<option value="">Choose a song…</option>` +
-    sortedSongs()
-      .map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.title)}${s.aka && s.aka.length ? ' · ' + esc(s.aka[0]) : ''}</option>`)
-      .join('');
-
   app.innerHTML = `${nav('sets')}
-  <main class="page">
-    <div class="row between wrap">
-      <input class="title-input" id="name" value="${esc(set.name)}" aria-label="Set name">
-      <input type="date" id="date" value="${esc(set.date || '')}">
-    </div>
-    <details class="card paste" ${set.songs.length ? '' : 'open'}>
-      <summary><b>Paste the leader's message</b></summary>
-      <p class="muted">Paste it exactly as sent. Song titles that are in your library start a new song; otherwise each paste becomes one song you can pick below.</p>
-      <textarea id="msg" rows="8" placeholder="Intro&#10;Verse 1&#10;Pre chorus&#10;Chorus x 4&#10;Bridge Hold D&#10;F#  Raise to B key"></textarea>
-      <div class="row"><button class="primary" id="read">Read message</button></div>
-    </details>
-    <ol class="songs">${set.songs.map((it, i) => setSongCard(set, it, i, songOpts)).join('')}</ol>
-    <div class="row wrap">
-      <button id="add">Add a song</button>
-      <a class="button primary big" href="#/stage/${set.id}/0">Go on stage ▶</a>
-      <a class="button" href="#/print/${set.id}">PDF / print</a>
-      <button class="danger" id="del">Delete set</button>
-    </div>
-  </main>`;
+  <main class="page with-actionbar">
+    <a class="back" href="#/">‹ Sets</a>
+    <input class="title-input" id="name" value="${esc(set.name)}" aria-label="Set name" placeholder="Set name">
+    <input type="date" id="date" value="${esc(set.date || '')}" aria-label="Date">
+    <ol class="songs">${set.songs.map((it, i) => songCard(set, it, i)).join('')}</ol>
+    ${set.songs.length ? '' : '<p class="muted">No songs yet. Add the first one.</p>'}
+    <a class="button wide addsong" href="#/add/${set.id}">＋ Add song</a>
+    <button class="link danger" id="del">Delete this set</button>
+  </main>
+  <div class="actionbar">
+    <a class="button" href="#/print/${set.id}">PDF</a>
+    <a class="button primary grow" href="#/stage/${set.id}/${set.songs.length ? 1 : 0}">Go on stage ▶</a>
+  </div>`;
 
   $('#name').oninput = (e) => { set.name = e.target.value; saveSets(); };
   $('#date').onchange = (e) => { set.date = e.target.value; saveSets(); };
-  $('#add').onclick = () => { set.songs.push({ songId: '', key: '', flowText: '' }); saveSets(); viewSet(id); };
-  $('#del').onclick = () => {
-    if (!confirmInline($('#del'), 'Tap again to delete')) return;
+  $('#del').onclick = (e) => {
+    if (!confirmInline(e.target, 'Tap again to delete the set')) return;
     sets = sets.filter((s) => s !== set);
     saveSets();
     go('#/');
   };
-  $('#read').onclick = () => {
-    const text = $('#msg').value;
-    if (!text.trim()) return;
-    const parsed = L.parseFlowMessage(text, songs);
-    for (const p of parsed) {
-      const song = (p.songId && songById(p.songId)) || findSongByTitle(p.title);
-      set.songs.push({
-        songId: song ? song.id : '',
-        titleHint: song ? '' : p.title,
-        key: p.key || (song ? song.key : ''),
-        flowText: p.items.map((i) => i.raw).join('\n'),
-      });
-    }
-    saveSets();
-    viewSet(id);
-  };
 
-  app.querySelectorAll('[data-i]').forEach((card) => {
+  app.querySelectorAll('.songcard').forEach((card) => {
     const i = +card.dataset.i;
     const it = set.songs[i];
-    const rerender = () => { saveSets(); viewSet(id); };
-    $('.pick', card).onchange = (e) => {
-      it.songId = e.target.value;
-      const s = songById(it.songId);
-      if (s && !it.key) it.key = s.key;
-      rerender();
-    };
-    $('.key', card).onchange = (e) => { it.key = e.target.value; rerender(); };
-    $('.flow', card).onchange = (e) => { it.flowText = e.target.value; rerender(); };
+    const song = songById(it.songId);
+    const rerender = () => { saveSets(); const y = window.scrollY; viewSet(id); window.scrollTo(0, y); };
+    wireStepper($('.stepper', card), () => it.key || (song && song.key), (k) => { it.key = k; rerender(); });
     $('.up', card).onclick = () => { if (i > 0) { set.songs.splice(i - 1, 0, set.songs.splice(i, 1)[0]); rerender(); } };
     $('.down', card).onclick = () => { if (i < set.songs.length - 1) { set.songs.splice(i + 1, 0, set.songs.splice(i, 1)[0]); rerender(); } };
-    $('.rm', card).onclick = (e) => { if (!confirmInline(e.target, 'Tap again')) return; set.songs.splice(i, 1); rerender(); };
-    const nw = $('.newsong', card);
-    if (nw) nw.onclick = () => {
-      const s = { id: uid(), title: it.titleHint || 'New song', aka: [], key: it.key || '', body: '', sourceDate: today() };
-      songs.push(s);
-      saveSongs();
-      it.songId = s.id;
-      saveSets();
-      go(`#/song/${s.id}/${set.id}`);
+    $('.rm', card).onclick = (e) => { if (!confirmInline(e.target, '✓?')) return; set.songs.splice(i, 1); rerender(); };
+    $('.flowtoggle', card).onclick = () => {
+      const k = id + ':' + i;
+      openFlow.has(k) ? openFlow.delete(k) : openFlow.add(k);
+      rerender();
+      if (openFlow.has(k)) $(`.songcard[data-i="${i}"] .flow`)?.focus();
     };
-    card.querySelectorAll('[data-split]').forEach((b) => {
-      b.onclick = () => {
-        const lines = it.flowText.split('\n');
-        const at = +b.dataset.split;
-        const title = lines[at].trim();
-        const rest = lines.slice(at + 1).join('\n');
-        it.flowText = lines.slice(0, at).join('\n');
-        const song = findSongByTitle(title);
-        set.songs.splice(i + 1, 0, { songId: song ? song.id : '', titleHint: song ? '' : title, key: song ? song.key : '', flowText: rest });
-        rerender();
-      };
-    });
+    const ta = $('.flow', card);
+    if (ta) {
+      ta.oninput = () => { it.flowText = ta.value; saveSets(); };
+      ta.onchange = () => rerender();
+      $('.clearflow', card).onclick = () => { it.flowText = ''; openFlow.delete(id + ':' + i); rerender(); };
+    }
     card.querySelectorAll('[data-note]').forEach((b) => {
       b.onclick = () => {
         const lines = it.flowText.split('\n');
@@ -255,155 +231,243 @@ function viewSet(id) {
   });
 }
 
-function setSongCard(set, it, i, songOpts) {
+function songCard(set, it, i) {
   const song = songById(it.songId);
-  const lines = (it.flowText || '').split('\n');
-  const items = [];
+  const key = it.key || (song && song.key) || '';
+  const hasFlow = !!(it.flowText || '').trim();
+  const isOpen = openFlow.has(set.id + ':' + i);
   const warnings = [];
-  lines.forEach((ln, idx) => {
-    for (const x of L.parseFlowLine(ln)) {
-      items.push(x);
-      if (x.kind === 'unknown')
-        warnings.push(`<li>Didn't understand <q>${esc(x.text)}</q>
-          <button class="small" data-split="${idx}">New song starts here</button>
-          <button class="small" data-note="${idx}">Keep as a note</button></li>`);
-    }
-  });
   let strip = '';
   if (song) {
-    const blocks = L.resolveFlow(song, items, it.key || song.key);
+    const lines = (it.flowText || '').split('\n');
+    const items = [];
+    lines.forEach((ln, idx) => {
+      for (const x of L.parseFlowLine(ln)) {
+        items.push(x);
+        if (x.kind === 'unknown') warnings.push(`<li>Not sure what <q>${esc(x.text)}</q> means. <button class="small" data-note="${idx}">Show it as a note</button></li>`);
+      }
+    });
+    const blocks = L.resolveFlow(song, hasFlow ? items : null, key);
     strip = L.flowStrip(blocks).map((t) => `<span class="chip">${esc(t)}</span>`).join('');
-    for (const b of blocks) if (b.kind === 'section' && b.missing) warnings.push(`<li>${esc(b.label)} isn't in this chart yet. <a href="#/song/${song.id}/${set.id}">Edit the song</a></li>`);
-  } else {
-    warnings.unshift(`<li>${it.titleHint ? `<q>${esc(it.titleHint)}</q> isn't in your songs yet.` : 'Choose which song this is.'} <button class="small newsong">Add it as a new song</button></li>`);
+    for (const b of blocks) if (b.kind === 'section' && b.missing) warnings.push(`<li>${esc(b.label)} isn't in the chart. <a href="#/song/${song.id}/${set.id}">Edit the song</a></li>`);
   }
   return `<li class="card songcard" data-i="${i}">
-    <div class="row wrap">
+    <div class="sc-head">
       <span class="num">${i + 1}</span>
-      <select class="pick">${songOpts(it.songId)}</select>
-      <select class="key">${keyOptions(it.key || (song && song.key))}</select>
-      ${song && song.key ? `<span class="muted">orig ${esc(song.key)}</span>` : ''}
-      <span class="spacer"></span>
-      <button class="small up" aria-label="Move up">↑</button><button class="small down" aria-label="Move down">↓</button><button class="small rm" aria-label="Remove">✕</button>
+      <a class="sc-title" href="${song ? `#/song/${song.id}/${set.id}` : '#'}">
+        <b>${esc(song ? song.title : 'Missing song')}</b>
+        <span class="muted">${esc(song && song.aka && song.aka.length ? song.aka[0] : song && song.artist ? song.artist : '')}</span>
+      </a>
+      <span class="sc-move">
+        <button class="icon up" aria-label="Move up">↑</button><button class="icon down" aria-label="Move down">↓</button><button class="icon rm" aria-label="Remove from set">✕</button>
+      </span>
     </div>
-    ${strip ? `<div class="strip">${strip}</div>` : ''}
-    <textarea class="flow" rows="${Math.min(26, Math.max(3, lines.length + 1))}" placeholder="Flow from the leader, one part per line">${esc(it.flowText || '')}</textarea>
+    <div class="sc-row">
+      ${keyStepper('', key)}
+      ${song && song.key && song.key !== key ? `<span class="muted small">orig ${esc(song.key)}</span>` : ''}
+    </div>
+    <div class="sc-flow">
+      <div class="flowlabel"><span class="muted small">${hasFlow ? "Leader's flow" : 'Chart order'}</span>
+        <button class="link flowtoggle">${isOpen ? 'Done' : hasFlow ? 'Edit flow' : "＋ Paste leader's flow"}</button></div>
+      <div class="strip">${strip}</div>
+      ${isOpen ? `<textarea class="flow" rows="${Math.min(20, Math.max(5, (it.flowText || '').split('\n').length + 1))}" placeholder="Paste the flow for this song, e.g.&#10;Intro&#10;Verse 1&#10;Chorus x 2&#10;Bridge Hold D&#10;F# Raise to B key">${esc(it.flowText || '')}</textarea>
+        <div class="row"><span class="muted small grow">Leave empty to play the chart as written.</span>${hasFlow ? '<button class="small clearflow">Clear flow</button>' : ''}</div>` : ''}
+    </div>
     ${warnings.length ? `<ul class="warn">${warnings.join('')}</ul>` : ''}
   </li>`;
 }
 
-function confirmInline(btn, text) {
-  if (btn.dataset.armed) return true;
-  btn.dataset.armed = '1';
-  const old = btn.textContent;
-  btn.textContent = text;
-  setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 2500);
-  return false;
+// ---------- add a song to a set ----------
+function viewAdd(setId) {
+  const set = setById(setId);
+  if (!set) return go('#/');
+  app.innerHTML = `${nav('sets')}
+  <main class="page">
+    <a class="back" href="#/set/${set.id}">‹ ${esc(set.name || 'Set')}</a>
+    <h1>Add a song</h1>
+    <button class="primary wide" id="newpaste">＋ New song: paste chords from a website</button>
+    <input id="q" type="search" placeholder="Or search your songs" autocomplete="off">
+    <ul class="list" id="list"></ul>
+  </main>`;
+  const draw = () => {
+    const q = L.normTitle($('#q').value);
+    const list = sortedSongs().filter((s) => !q || L.normTitle([s.title, ...(s.aka || []), s.artist || ''].join(' ')).includes(q));
+    $('#list').innerHTML = list.length
+      ? list
+          .map((s) => `<li><button class="item" data-id="${s.id}"><span class="item-main"><b>${esc(s.title)}</b><span class="muted">${esc([...(s.aka || []), s.artist].filter(Boolean).join(' · '))}</span></span><span class="keybadge">${esc(s.key || '')}</span><span class="chev">＋</span></button></li>`)
+          .join('')
+      : `<li class="muted">No songs match. Use "New song" above to paste its chart.</li>`;
+    $('#list').querySelectorAll('[data-id]').forEach((b) => {
+      b.onclick = () => {
+        const s = songById(b.dataset.id);
+        set.songs.push({ songId: s.id, key: s.key || '', flowText: '' });
+        saveSets();
+        go('#/set/' + set.id);
+      };
+    });
+  };
+  $('#q').oninput = draw;
+  draw();
+  $('#newpaste').onclick = () => {
+    const s = { id: uid(), title: '', aka: [], key: '', body: '', sourceDate: today() };
+    songs.push(s);
+    saveSongs();
+    set.songs.push({ songId: s.id, key: '', flowText: '', fresh: true });
+    saveSets();
+    go(`#/song/${s.id}/${set.id}`);
+  };
 }
 
 // ---------- library ----------
 function viewLibrary() {
   app.innerHTML = `${nav('library')}
   <main class="page">
-    <div class="row between"><h1>Songs</h1><button class="primary" id="new">New song</button></div>
-    <input id="q" type="search" placeholder="Search title, Chinese title or artist">
-    <ul class="cards" id="list"></ul>
+    <div class="pagehead"><h1>Songs</h1><button class="primary" id="new">＋ New song</button></div>
+    <input id="q" type="search" placeholder="Search English or Chinese title, or artist" autocomplete="off">
+    <ul class="list" id="list"></ul>
   </main>`;
   const draw = () => {
     const q = L.normTitle($('#q').value);
     $('#list').innerHTML = sortedSongs()
       .filter((s) => !q || L.normTitle([s.title, ...(s.aka || []), s.artist || ''].join(' ')).includes(q))
-      .map((s) => `<li class="card"><a href="#/song/${s.id}"><b>${esc(s.title)}</b>${s.aka && s.aka.length ? ' · ' + esc(s.aka.join(', ')) : ''}<br>
-        <span class="muted">${esc(s.artist || '')}${s.key ? ' · Key ' + esc(s.key) : ''}${s.ccli ? ' · CCLI ' + esc(s.ccli) : ''}</span></a></li>`)
+      .map((s) => `<li><a class="item" href="#/song/${s.id}"><span class="item-main"><b>${esc(s.title || 'Untitled')}</b><span class="muted">${esc([...(s.aka || []), s.artist].filter(Boolean).join(' · '))}</span></span><span class="keybadge">${esc(s.key || '')}</span><span class="chev">›</span></a></li>`)
       .join('');
   };
   $('#q').oninput = draw;
   draw();
   $('#new').onclick = () => {
-    const s = { id: uid(), title: 'New song', aka: [], key: '', body: '', sourceDate: today() };
+    const s = { id: uid(), title: '', aka: [], key: '', body: '', sourceDate: today() };
     songs.push(s);
     saveSongs();
     go('#/song/' + s.id);
   };
 }
 
-// ---------- song editor ----------
-function viewSong(id, backSet) {
+// ---------- song ----------
+function viewSong(id, setId) {
   const song = songById(id);
-  if (!song) return go('#/library');
-  let previewKey = song.key;
-  app.innerHTML = `${nav('library')}
+  if (!song) return go(setId ? '#/set/' + setId : '#/library');
+  const set = setId ? setById(setId) : null;
+  const setItem = set ? set.songs.find((x) => x.songId === song.id) : null;
+  let previewKey = (setItem && setItem.key) || song.key;
+  let showPaste = !song.body;
+  const back = set ? `#/set/${set.id}` : '#/library';
+
+  app.innerHTML = `${nav(set ? 'sets' : 'library')}
   <main class="page">
-    <div class="row between wrap">
-      <a href="${backSet ? '#/set/' + backSet : '#/library'}">← Back</a>
-      <span class="muted" id="saved"></span>
-    </div>
-    <div class="grid">
-      <label>Title<input id="title" value="${esc(song.title)}"></label>
-      <label>Other titles (e.g. Chinese), comma separated<input id="aka" value="${esc((song.aka || []).join(', '))}"></label>
-      <label>Writers / artist<input id="artist" value="${esc(song.artist || '')}"></label>
-      <label>Original key<select id="key">${keyOptions(song.key)}</select></label>
-      <label>Tempo (bpm)<input id="tempo" inputmode="numeric" value="${esc(song.tempo || '')}"></label>
-      <label>CCLI number<input id="ccli" inputmode="numeric" value="${esc(song.ccli || '')}"></label>
-      <label class="wide">Source (link or where the chart came from)<input id="source" value="${esc(song.source || '')}"></label>
-      <label>Source date<input id="sourceDate" type="date" value="${esc(song.sourceDate || '')}"></label>
-    </div>
-    <details class="card paste" ${song.body ? '' : 'open'}>
-      <summary><b>Paste a chart from a website</b></summary>
-      <p class="muted">Paste chords-over-lyrics text or ChordPro. Section names like Verse 1, Chorus, Bridge, 主歌, 副歌 are picked up. A Chinese line under an English line (or the other way round) becomes the second-language line.</p>
-      <textarea id="import" rows="8"></textarea>
-      <div class="row"><button class="primary" id="convert">Convert and replace chart</button><button id="append">Convert and add to the end</button></div>
+    <div class="row between"><a class="back" href="${back}">‹ ${esc(set ? set.name || 'Set' : 'Songs')}</a><span class="muted small" id="saved"></span></div>
+    <input class="title-input" id="title" value="${esc(song.title)}" placeholder="Song title">
+    <section class="card" id="paste" ${showPaste ? '' : 'hidden'}>
+      <h2>Paste chords &amp; lyrics</h2>
+      <p class="muted small">Open the version you want on a chord website, select the whole chart, copy, and paste it here. Ads, tuning lines and links are removed. If the site says Capo, the chords are moved up so you play in the real key. Chinese lines under English lines (or the other way round) are kept as the second language.</p>
+      <textarea id="import" rows="10" placeholder="Paste here"></textarea>
+      <input id="srcurl" type="url" inputmode="url" placeholder="Link to that page (so you remember the source)" value="${esc(/^https?:/.test(song.source || '') ? song.source : '')}">
+      <div class="row"><button class="primary grow" id="convert">Use this chart</button>${song.body ? '<button id="cancelpaste">Cancel</button>' : ''}</div>
+    </section>
+    <p class="found" id="found"></p>
+    <section id="previewwrap" ${song.body ? '' : 'hidden'}>
+      <div class="row between wrap">
+        <b>Preview</b>
+        <div class="row">${keyStepper('pstep', previewKey)}</div>
+      </div>
+      <div class="preview" id="preview"></div>
+      <button class="link" id="repaste">Paste a different version</button>
+    </section>
+    <details class="card" id="details">
+      <summary><b>Song details</b> <span class="muted small">key, other titles, source</span></summary>
+      <div class="grid">
+        <label>Original key<select id="key">${keyOptions(song.key)}</select></label>
+        <label>Other titles (e.g. Chinese), comma separated<input id="aka" value="${esc((song.aka || []).join(', '))}"></label>
+        <label>Writers / artist<input id="artist" value="${esc(song.artist || '')}"></label>
+        <label>Tempo (bpm)<input id="tempo" inputmode="numeric" value="${esc(song.tempo || '')}"></label>
+        <label>CCLI number<input id="ccli" inputmode="numeric" value="${esc(song.ccli || '')}"></label>
+        <label class="wide">Source (link or where it came from)<input id="source" value="${esc(song.source || '')}"></label>
+        <label>Source date<input id="sourceDate" type="date" value="${esc(song.sourceDate || '')}"></label>
+      </div>
     </details>
-    <div class="editor">
-      <div>
-        <div class="row between"><b>Chart (ChordPro)</b><span class="muted small">[G] = chord · {c: Chorus} = section · &gt; line = second language</span></div>
-        <textarea id="body" rows="24" spellcheck="false">${esc(song.body || '')}</textarea>
-      </div>
-      <div>
-        <div class="row between"><b>Preview</b><select id="pkey">${keyOptions(previewKey)}</select></div>
-        <div class="preview stage-like" id="preview"></div>
-      </div>
-    </div>
-    <div class="row wrap"><button id="export">Download .chordpro file</button><button class="danger" id="del">Delete song</button></div>
-  </main>`;
+    <details class="card" id="raw">
+      <summary><b>Edit chart text</b> <span class="muted small">fix a chord or a lyric</span></summary>
+      <p class="muted small">[G] is a chord, placed just before the word it falls on. {c: Chorus} starts a section. A line starting with &gt; is the second-language line.</p>
+      <textarea id="body" rows="18" spellcheck="false">${esc(song.body || '')}</textarea>
+    </details>
+    <div class="row wrap"><button id="export">Download .chordpro file</button></div>
+    <button class="link danger" id="del">Delete this song</button>
+  </main>
+  ${set ? `<div class="actionbar"><a class="button primary grow" href="${back}">Done</a></div>` : ''}`;
+  if (set) $('main').classList.add('with-actionbar');
+
   const fields = ['title', 'artist', 'tempo', 'ccli', 'source', 'sourceDate'];
   const save = () => {
     for (const f of fields) song[f] = $('#' + f).value.trim();
-    song.aka = $('#aka').value.split(/[,，]/).map((x) => x.trim()).filter(Boolean);
-    song.key = $('#key').value;
+    song.aka = $('#aka').value.split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
+    const newKey = $('#key').value;
+    if (newKey !== song.key) {
+      if (setItem && (!setItem.key || setItem.key === song.key)) setItem.key = newKey;
+      if (!previewKey || previewKey === song.key) previewKey = newKey;
+      song.key = newKey;
+      if (set) saveSets();
+    }
     song.body = $('#body').value;
     saveSongs();
-    $('#saved').textContent = 'Saved';
+    $('#saved').textContent = 'Saved ✓';
     preview();
   };
   const preview = () => {
+    $('#previewwrap').hidden = !song.body;
+    if (!song.body) return;
     const blocks = L.resolveFlow(song, null, previewKey || song.key);
     $('#preview').innerHTML = renderBlocks(blocks, { repeats: 'full' });
+    $('.pstep .kpick').innerHTML = keyOptions(previewKey || song.key);
   };
-  app.querySelectorAll('input, select#key, textarea#body').forEach((el) => (el.oninput = save));
+  ['title', 'artist', 'tempo', 'ccli', 'source', 'sourceDate', 'aka'].forEach((f) => ($('#' + f).oninput = save));
+  $('#body').oninput = save;
   $('#key').onchange = save;
-  $('#pkey').onchange = (e) => { previewKey = e.target.value; preview(); };
-  const convert = (append) => {
-    const { meta, body } = L.importChart($('#import').value);
-    if (meta.title && (!song.title || song.title === 'New song')) $('#title').value = meta.title;
-    if (meta.key && !song.key) $('#key').innerHTML = keyOptions(meta.key);
-    if (meta.artist && !song.artist) $('#artist').value = meta.artist;
-    if (meta.tempo && !song.tempo) $('#tempo').value = meta.tempo;
-    if (meta.ccli && !song.ccli) $('#ccli').value = meta.ccli;
-    if (meta.source && !song.source) $('#source').value = meta.source;
-    $('#body').value = append && $('#body').value.trim() ? $('#body').value.trim() + '\n\n' + body : body;
+  wireStepper($('.pstep'), () => previewKey || song.key, (k) => {
+    previewKey = k;
+    if (setItem) { setItem.key = k; saveSets(); }
+    preview();
+  });
+  const setPaste = (on) => { showPaste = on; $('#paste').hidden = !on; $('#previewwrap').hidden = on || !song.body; };
+  $('#repaste').onclick = () => { setPaste(true); $('#import').focus(); };
+  if ($('#cancelpaste')) $('#cancelpaste').onclick = () => setPaste(false);
+  $('#convert').onclick = () => {
+    const text = $('#import').value;
+    if (!text.trim()) return;
+    const { meta, body } = L.importChart(text);
+    if (!body.trim()) { $('#found').textContent = "Couldn't find chords or lyrics in that text."; return; }
+    if (meta.title && !$('#title').value.trim()) $('#title').value = meta.title;
+    if (meta.key) $('#key').innerHTML = keyOptions(meta.key);
+    if (meta.artist && !$('#artist').value.trim()) $('#artist').value = meta.artist;
+    if (meta.tempo && !$('#tempo').value.trim()) $('#tempo').value = meta.tempo;
+    if (meta.ccli && !$('#ccli').value.trim()) $('#ccli').value = meta.ccli;
+    const url = $('#srcurl').value.trim() || meta.source || '';
+    if (url) { $('#source').value = url; $('#sourceDate').value = today(); }
+    $('#body').value = body;
     $('#import').value = '';
+    if (!$('#title').value.trim()) $('#title').value = 'New song';
+    const bits = [`${meta.sections || 0} section${meta.sections === 1 ? '' : 's'}`];
+    if (meta.key) bits.push(`key ${meta.key}${meta.keyGuessed ? ' (guessed from the first chord, check it in Song details)' : ''}`);
+    if (meta.capo) bits.push(`capo ${meta.capo}, so chords were moved up ${meta.capo} semitone${meta.capo > 1 ? 's' : ''}`);
+    $('#found').textContent = 'Found ' + bits.join(', ') + '.';
+    if (setItem) setItem.key = meta.key || setItem.key;
+    previewKey = (setItem && setItem.key) || meta.key || previewKey;
     save();
+    setPaste(false);
   };
-  $('#convert').onclick = () => convert(false);
-  $('#append').onclick = () => convert(true);
   $('#export').onclick = () => download(`${song.title || 'song'}.chordpro`, L.songToChordPro(song), 'text/plain');
   $('#del').onclick = (e) => {
-    if (!confirmInline(e.target, 'Tap again to delete')) return;
+    if (!confirmInline(e.target, 'Tap again to delete the song')) return;
     songs = songs.filter((s) => s !== song);
+    for (const st of sets) st.songs = st.songs.filter((x) => x.songId !== song.id);
     saveSongs();
-    go(backSet ? '#/set/' + backSet : '#/library');
+    saveSets();
+    go(back);
   };
+  // a brand-new song from "Add song": leave it out of the set if nothing was pasted
+  if (setItem && setItem.fresh) {
+    delete setItem.fresh;
+    saveSets();
+  }
   preview();
 }
 
@@ -516,6 +580,7 @@ function overviewPage(set) {
   </section>`;
 }
 
+
 // ---------- stage ----------
 let stageCleanup = null;
 let wakeLock = null;
@@ -529,6 +594,7 @@ async function keepAwake() {
     if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
   } catch {}
 }
+const isPhone = () => Math.min(window.innerWidth, window.innerHeight) < 600;
 
 function viewStage(id, page) {
   const set = setById(id);
@@ -536,41 +602,72 @@ function viewStage(id, page) {
   document.body.classList.add('on-stage');
   const total = set.songs.length + 1; // page 0 = overview
   page = Math.max(0, Math.min(page, total - 1));
+  let scrollMode = false;
   const draw = () => {
     app.innerHTML = `<div class="stage">${page === 0 ? overviewPage(set) : songPage(set, page - 1)}
-      <div class="tap left" aria-label="Previous"></div><div class="tap right" aria-label="Next"></div><div class="tap mid"></div>
       <div class="toolbar hidden">
         <a class="button" href="#/set/${set.id}">✕ Exit</a>
         ${page > 0 ? `<button id="kdown">Key −</button><button id="kup">Key +</button>` : ''}
         <button id="theme">${settings.theme === 'dark' ? 'Light' : 'Dark'}</button>
         <button id="rep">${settings.repeats === 'compact' ? 'Full repeats' : 'Short repeats'}</button>
-        <span class="muted">${page}/${total - 1}</span>
       </div></div>`;
     const box = $('.fit', app);
-    if (box) fitBox(box, window.innerWidth > window.innerHeight ? 3 : 2);
-    $('.tap.left').onclick = prev;
-    $('.tap.right').onclick = next;
-    $('.tap.mid').onclick = () => $('.toolbar').classList.toggle('hidden');
+    scrollMode = false;
+    if (box) {
+      const landscape = window.innerWidth > window.innerHeight;
+      const best = fitBox(box, landscape ? 3 : 2);
+      // Too small to read (usually a phone): one column at a readable size, scroll within the song.
+      if (best.size < (isPhone() ? 15 : 12)) {
+        scrollMode = true;
+        box.classList.add('scroll');
+        const inner = box.firstElementChild;
+        inner.style.columnCount = 1;
+        inner.style.fontSize = (isPhone() ? 17 : 16) + 'px';
+      }
+    }
     const tb = $('.toolbar');
+    tb.onclick = (e) => e.stopPropagation();
     if ($('#kup', tb)) {
       const it = set.songs[page - 1];
       const s = songById(it.songId);
-      $('#kup', tb).onclick = () => { it.key = shiftKey(it.key || (s && s.key), 1); saveSets(); draw(); $('.toolbar').classList.remove('hidden'); };
-      $('#kdown', tb).onclick = () => { it.key = shiftKey(it.key || (s && s.key), -1); saveSets(); draw(); $('.toolbar').classList.remove('hidden'); };
+      const change = (n) => { it.key = shiftKey(it.key || (s && s.key), n); saveSets(); draw(); $('.toolbar').classList.remove('hidden'); };
+      $('#kup', tb).onclick = () => change(1);
+      $('#kdown', tb).onclick = () => change(-1);
     }
-    $('#theme', tb).onclick = () => { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(); draw(); };
-    $('#rep', tb).onclick = () => { settings.repeats = settings.repeats === 'compact' ? 'full' : 'compact'; saveSettings(); draw(); };
+    $('#theme', tb).onclick = () => { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(); draw(); $('.toolbar').classList.remove('hidden'); };
+    $('#rep', tb).onclick = () => { settings.repeats = settings.repeats === 'compact' ? 'full' : 'compact'; saveSettings(); draw(); $('.toolbar').classList.remove('hidden'); };
+    $('.stage').onclick = (e) => {
+      if (e.target.closest('a,button,select')) return;
+      const x = e.clientX / window.innerWidth;
+      if (x < 0.28) prev();
+      else if (x > 0.72) next();
+      else $('.toolbar').classList.toggle('hidden');
+    };
   };
   const show = (p) => {
-    page = Math.max(0, Math.min(p, total - 1));
+    const np = Math.max(0, Math.min(p, total - 1));
+    if (np === page) return;
+    page = np;
     history.replaceState(null, '', `#/stage/${set.id}/${page}`);
     draw();
   };
   const next = () => show(page + 1);
   const prev = () => show(page - 1);
+  // In scroll mode, down/page-down scroll first and only move to the next song at the bottom.
+  const scrollOr = (dir) => {
+    const box = $('.fit.scroll', app);
+    if (box) {
+      const max = box.scrollHeight - box.clientHeight;
+      if (dir > 0 && box.scrollTop < max - 4) return box.scrollBy({ top: box.clientHeight * 0.85, behavior: 'smooth' });
+      if (dir < 0 && box.scrollTop > 4) return box.scrollBy({ top: -box.clientHeight * 0.85, behavior: 'smooth' });
+    }
+    dir > 0 ? next() : prev();
+  };
   const onKey = (e) => {
-    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
-    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    if (['ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); scrollOr(1); }
+    else if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); scrollOr(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
     else if (e.key === 'Escape') go('#/set/' + set.id);
   };
   let sx = null, sy = null;
@@ -581,7 +678,8 @@ function viewStage(id, page) {
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)();
     sx = null;
   };
-  const onResize = () => draw();
+  let rt;
+  const onResize = () => { clearTimeout(rt); rt = setTimeout(draw, 150); };
   const onVis = () => { if (document.visibilityState === 'visible') keepAwake(); };
   window.addEventListener('keydown', onKey);
   window.addEventListener('touchstart', ts, { passive: true });
@@ -634,7 +732,7 @@ function viewSettings() {
     </div>
     <div class="card">
       <h2>On stage</h2>
-      <p class="muted">Next song: right arrow, down arrow, Page Down, space, a pedal, a tap on the right side, or a swipe left. Previous: the opposite. Tap the middle for Exit, key change and theme. The screen stays awake while on stage.</p>
+      <p class="muted">Tap the right side of the screen (or swipe left) for the next song, the left side for the previous one, and the middle for Exit, Key −/+ and theme. On a phone, a long song scrolls; a pedal or the down arrow scrolls first, then moves to the next song. The screen stays awake while on stage.</p>
     </div>
   </main>`;
   $('#dark').onchange = (e) => { settings.theme = e.target.checked ? 'dark' : 'light'; saveSettings(); applyTheme(); };
@@ -671,11 +769,30 @@ function download(name, text, type) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
+
 // ---------- start ----------
+// Drop songs that were started but never got a title or chart.
+function cleanupEmpty() {
+  const empty = new Set(songs.filter((s) => !s.title && !(s.body || '').trim()).map((s) => s.id));
+  const cur = location.hash.split('/');
+  if (cur[1] === 'song') empty.delete(cur[2]);
+  if (!empty.size) return;
+  songs = songs.filter((s) => !empty.has(s.id));
+  for (const st of sets) st.songs = st.songs.filter((x) => !empty.has(x.songId));
+  saveSongs();
+  saveSets();
+}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // A new version took over: reload to use it, but never in the middle of playing.
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded || document.body.classList.contains('on-stage')) return;
+    reloaded = true;
+    location.reload();
+  });
 }
 route();
 
 // test hook
-window.__sb = { L, get songs() { return songs; }, get sets() { return sets; }, saveSets, saveSongs, setData(s, t) { songs = s; sets = t; saveSongs(); saveSets(); } };
+window.__sb = { L, get songs() { return songs; }, get sets() { return sets; } };

@@ -1,0 +1,43 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style>
+<iframe id="f"></iframe>
+<script>
+// Drives the app inside an iframe for screenshots. ?step=paste|flow
+const step = new URLSearchParams(location.search).get('step');
+const f = document.getElementById('f');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  f.src = 'seed.html' + location.hash;
+  await wait(1200);
+  const d = f.contentDocument, w = f.contentWindow;
+  if (step === 'paste') {
+    w.location.hash = '#/add/set1'; await wait(300);
+    d.getElementById('newpaste').click(); await wait(300);
+    d.getElementById('import').value = `Way Maker Chords by Sinach
+Tuning: E A D G B E
+Key: E
+Capo: 2nd fret
+
+[Intro]
+D  A  Bm  G
+
+[Verse 1]
+D                A
+You are here moving in our midst
+Bm               G
+I worship You, I worship You
+
+[Chorus]
+D               A
+Way maker, miracle worker
+Bm                    G
+Promise keeper, light in the darkness
+Chords used:
+https://tabs.example.com/way-maker`;
+    d.getElementById('srcurl').value = 'https://tabs.example.com/way-maker';
+    d.getElementById('convert').click(); await wait(300);
+  }
+  if (step === 'flow') {
+    d.querySelector('.songcard[data-i="1"] .flowtoggle').click(); await wait(300);
+  }
+})();
+</script>

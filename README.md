@@ -11,12 +11,13 @@ only on the iPad (browser storage); nothing is uploaded.
 3. Open it from the Home Screen once while online so it caches itself for offline use.
 
 ## Weekly use
-1. **Sets → New set**, paste the leader's message, tap **Read message**.
-2. For each song, pick it from your songs (or **Add it as a new song**) and choose the key.
-3. Fix anything listed in orange (lines it didn't understand, sections missing from the chart).
-4. **Go on stage**. Next song: pedal, right arrow, space, tap the right side or swipe left.
-   Tap the middle for Exit, Key −/+, theme.
-5. **PDF / print** makes a backup PDF of the whole set.
+1. **Sets → New set**, then **Add song**: pick one of your songs, or **New song** and paste the
+   chords and lyrics copied from the version you chose on a chord website (add its link as the source).
+   Site clutter is removed, a Capo is converted to the real key, and Chinese lines become the second language.
+2. Set the key with **− / +**. Transpose any time, even on stage (tap the middle, Key −/+).
+3. If the leader sent a flow for a song, tap **Paste leader's flow** on that song. No flow means the chart plays as written.
+4. **Go on stage**. Next song: pedal, right arrow, tap the right side or swipe left. On a phone, long songs scroll.
+5. **PDF** makes a backup PDF of the whole set.
 
 ## Writing charts (ChordPro)
 ```

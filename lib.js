@@ -274,15 +274,36 @@ export function mergeChordLine(chordLine, lyric) {
   return out.replace(/\s+$/, '');
 }
 
-const META_LINE_RE = /^\s*(title|key|artist|author|writer|writers|tempo|bpm|time|ccli|capo|copyright|source)\s*[:：]\s*(.+)$/i;
+const META_LINE_RE = /^\s*(title|key|original key|artist|author|writer|writers|words and music|tempo|bpm|time|ccli(?: song)?(?: #| number)?|capo|copyright|source|原调|原調|调|調|选调|選調|演唱|作词|作詞|作曲|词曲|詞曲|拍速|速度|节拍|節拍)\s*[:：]?\s*(.+)$/i;
+const JUNK_RE = [
+  /^(tuning|difficulty|strumming|tabbed by|tab by|transcribed by|chords? by|submitted by|rating|views?|print|ultimate[- ]guitar|chordify|last edit|edit|add to playlist|report bad tab|font|autoscroll|transpose|simplify|chords used|chord diagrams?|show more|hide|share|download|advertisement|sponsored)\b/i,
+  /https?:\/\/|www\./i,
+  /^page\s*\d+(\s*\/\s*\d+)?$/i,
+  /^[eBGDAEbgda]\|[-0-9|hpbr\/\\~x ]+\|?$/, // guitar tab staff
+  /^x\s*\d*$/i,
+  /^[-=_*~]{3,}$/,
+  /^©|^copyright\b/i,
+  /^\d+\s*(views|likes)$/i,
+];
+const META_CHECK = (line) => {
+  const m = META_LINE_RE.exec(line);
+  if (!m) return null;
+  // "Key" with no separator only counts when followed by a key name, e.g. "Key G"
+  const word = m[1].toLowerCase();
+  if (!/[:：]/.test(line.slice(0, line.indexOf(m[2]))) && !/^(capo|key|原调|原調)/i.test(word)) return null;
+  if (/^(capo|key)$/i.test(word) && !/[:：]/.test(line) && !/^[A-G#b0-9]/.test(m[2])) return null;
+  return m;
+};
 
 // Convert pasted text (chords-over-lyrics, ChordPro, or a mix) into ChordPro body + metadata.
+// meta: {title, artist, key, keyGuessed, tempo, ccli, source, capo, sections}
 export function importChart(text) {
   const meta = {};
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/ /g, ' ').split('\n');
   const out = [];
   let lastLyricCJK = null; // script of the last chorded lyric line
   let lastWasLyric = false;
+  let seenContent = false;
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].replace(/\s+$/, '');
     const line = raw.trim();
@@ -291,16 +312,22 @@ export function importChart(text) {
       lastWasLyric = false;
       continue;
     }
-    const mm = META_LINE_RE.exec(line);
-    if (mm) {
+    if (JUNK_RE.some((re) => re.test(line))) continue;
+    const mm = META_CHECK(line);
+    if (mm && !isChordLine(line)) {
       const k = mm[1].toLowerCase();
       const v = mm[2].trim();
-      if (k === 'key') meta.key = (v.match(/[A-G][#b♯♭]?m?/) || [v])[0];
-      else if (k === 'tempo' || k === 'bpm') meta.tempo = v;
+      if (/^(key|original key|原调|原調|调|調|选调|選調)$/.test(k)) {
+        const km = v.match(/[A-G][#b♯♭]?m?(?![a-z])/);
+        if (km) meta.key = km[0];
+      } else if (/^(tempo|bpm|拍速|速度)$/.test(k)) meta.tempo = (v.match(/\d+/) || [v])[0];
       else if (k === 'title') meta.title = v;
-      else if (k === 'ccli') meta.ccli = v.replace(/[^0-9]/g, '');
+      else if (k.startsWith('ccli')) meta.ccli = v.replace(/[^0-9]/g, '');
       else if (k === 'source') meta.source = v;
-      else if (['artist', 'author', 'writer', 'writers'].includes(k)) meta.artist = v;
+      else if (k === 'capo') {
+        const n = v.match(/\d+/);
+        if (n) meta.capo = +n[0];
+      } else if (/^(artist|author|writer|writers|words and music|演唱|作词|作詞|作曲|词曲|詞曲)$/.test(k)) meta.artist = meta.artist ? meta.artist + ', ' + v : v;
       continue;
     }
     if (/^\{.*\}$/.test(line)) {
@@ -314,6 +341,7 @@ export function importChart(text) {
         if (k === 'tempo') { meta.tempo = v; continue; }
         if (k === 'ccli') { meta.ccli = v; continue; }
         if (k === 'source') { meta.source = v; continue; }
+        if (k === 'capo') { meta.capo = +v || 0; continue; }
       }
       out.push(line);
       lastWasLyric = false;
@@ -325,12 +353,13 @@ export function importChart(text) {
       out.push(`{c: ${label.trim()}}`);
       if (hdr.inlineChords) out.push(chordOnlyToPro(hdr.inlineChords));
       lastWasLyric = false;
+      seenContent = true;
       continue;
     }
     if (isChordLine(line)) {
       const next = (lines[i + 1] || '').replace(/\s+$/, '');
       const nextTrim = next.trim();
-      if (nextTrim && !isChordLine(nextTrim) && !parseSectionHeader(nextTrim) && !META_LINE_RE.test(nextTrim) && !/^\{.*\}$/.test(nextTrim)) {
+      if (nextTrim && !isChordLine(nextTrim) && !isHeaderLine(nextTrim) && !META_CHECK(nextTrim) && !/^\{.*\}$/.test(nextTrim) && !JUNK_RE.some((re) => re.test(nextTrim))) {
         // align on raw columns (keep leading spaces of both lines)
         const lead = Math.min(leadingSpaces(raw), leadingSpaces(next));
         out.push(mergeChordLine(raw.slice(lead), next.slice(lead)));
@@ -341,6 +370,7 @@ export function importChart(text) {
         out.push(chordOnlyToPro(line));
         lastWasLyric = false;
       }
+      seenContent = true;
       continue;
     }
     if (/\[[^\]]+\]/.test(line)) {
@@ -348,6 +378,15 @@ export function importChart(text) {
       out.push(line);
       lastLyricCJK = hasCJK(line.replace(/\[[^\]]*\]/g, ''));
       lastWasLyric = true;
+      seenContent = true;
+      continue;
+    }
+    // A short first line before any chords is usually the song title, e.g. "Way Maker Chords by Sinach"
+    if (!seenContent && !meta.title && line.length < 80) {
+      const t = line.replace(/\s*[|｜]\s*.*$/, '');
+      const by = /\s+(?:chords?|tabs?|lyrics|和弦|歌词|歌詞|吉他谱|吉他譜)?\s*(?:by|-|–|—)\s+(.+)$/i.exec(t);
+      meta.title = t.replace(/\s+(?:chords?|tabs?|lyrics|and chords|和弦|歌词|歌詞|吉他谱|吉他譜)(\s.*)?$/i, '').replace(/\s+(?:by|-|–|—)\s+.+$/i, '').trim();
+      if (by && !meta.artist) meta.artist = by[1].trim();
       continue;
     }
     // plain lyric line: translation if it follows a chorded line in the other script
@@ -356,12 +395,39 @@ export function importChart(text) {
       lastWasLyric = false;
       continue;
     }
-    out.push(line.startsWith('>') ? line : line);
+    out.push(line);
     lastWasLyric = false;
+    seenContent = true;
   }
   // collapse 3+ blank lines
-  const body = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  let body = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  // Capo: chord shapes are written lower than they sound. Move them up so keys play in the real key.
+  if (meta.capo) {
+    const target = meta.key ? parseKey(meta.key) : null;
+    body = transposeBody(body, meta.capo, target ? target.flats : false);
+    if (!meta.key) meta.keyFromCapo = true;
+  }
+  if (!meta.key) {
+    const g = guessKey(body);
+    if (g) { meta.key = g; meta.keyGuessed = true; }
+  }
+  meta.sections = parseBody(body).filter((s) => s.type !== 'section').length;
   return { meta, body };
+}
+
+export function transposeBody(body, semis, flats) {
+  return body.replace(/\[([^\]]+)\]/g, (m, c) => (isChord(c) ? `[${transposeChord(c, semis, flats)}]` : m));
+}
+
+// First chord of the song is a good guess for its key.
+export function guessKey(body) {
+  const m = /\[([^\]]+)\]/.exec(body);
+  if (!m) return null;
+  const c = parseChord(m[1]);
+  if (!c) return null;
+  const minor = /^m(?!aj)/.test(c.quality);
+  const k = parseKey(c.root + (minor ? 'm' : ''));
+  return k ? k.name : null;
 }
 
 function leadingSpaces(s) {
@@ -830,4 +896,9 @@ export function songToChordPro(song) {
   if (song.ccli) head.push(`{ccli: ${song.ccli}}`);
   if (song.source) head.push(`{source: ${song.source}}`);
   return head.join('\n') + '\n\n' + (song.body || '');
+}
+
+export function isHeaderLine(line) {
+  const h = parseSectionHeader(line);
+  return !!(h && !h.notChordsRest);
 }
