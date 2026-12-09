@@ -3,7 +3,7 @@
 A small iPad web app for playing keys at church. Paste the worship leader's flow message,
 and it shows each song in that flow, in the service key, one page per song, with
 English and Chinese lines. Works offline once installed. Songs and sets are stored
-only on the iPad (browser storage); nothing is uploaded.
+only on the device (browser storage); nothing is uploaded.
 
 ## Install on iPad
 1. Open the app's link in **Safari**.
@@ -17,7 +17,8 @@ only on the iPad (browser storage); nothing is uploaded.
 2. Set the key with **− / +**. Transpose any time, even on stage (tap the middle, Key −/+).
 3. If the leader sent a flow for a song, tap **Paste leader's flow** on that song. No flow means the chart plays as written.
 4. **Go on stage**. Next song: pedal, right arrow, tap the right side or swipe left. On a phone, long songs scroll.
-5. **PDF** makes a backup PDF of the whole set.
+5. **PDF** makes a PDF of the whole set.
+6. **Move to another device:** Settings → Share all songs & sets (or Share this set on a set). The data is inside the link (after `#`), so nothing is uploaded. The link stops importing after 5, 15 or 30 minutes; this is checked by the app.
 
 ## Writing charts (ChordPro)
 ```

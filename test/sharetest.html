@@ -1,0 +1,20 @@
+<!DOCTYPE html><meta charset="utf-8"><iframe id="f" src="seed.html#/share/set/set1" style="width:390px;height:844px"></iframe><pre id="out"></pre>
+<script>
+const f = document.getElementById('f'); const w = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  await w(1500);
+  const d = f.contentDocument;
+  d.querySelector('#seg button[data-m="5"]').click();
+  d.getElementById('make').click();
+  await w(1500);
+  const msg = d.getElementById('okmsg').textContent, lb = d.getElementById('linkbox').value;
+  // now receive that link in the same app
+  const code = lb.split('#/receive/')[1] || '';
+  f.contentWindow.location.hash = '#/receive/' + code; f.contentWindow.dispatchEvent(new HashChangeEvent('hashchange'));
+  await w(1500);
+  const h1 = d.querySelector('h1') && d.querySelector('h1').textContent;
+  d.getElementById('import') && d.getElementById('import').click();
+  await w(500);
+  document.getElementById('out').textContent = JSON.stringify({ msg, linkLen: lb.length, h1, after: d.querySelector('h1').textContent, hash: f.contentWindow.location.hash.slice(0, 30), lb: lb, sets: f.contentWindow.__sb.sets.map((s) => s.name), songs: f.contentWindow.__sb.songs.length });
+})();
+</script>

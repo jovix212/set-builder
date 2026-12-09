@@ -910,3 +910,46 @@ export function isHeaderLine(line) {
   const h = parseSectionHeader(line);
   return !!(h && !h.notChordsRest);
 }
+
+// ---------- share links ----------
+// The data travels inside the link itself (after the #), so nothing is uploaded anywhere.
+// Payload: {v:1, exp:<ms epoch>, songs:[...], sets:[...]}
+function b64urlFromBytes(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function bytesFromB64url(s) {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function pipeBytes(bytes, stream) {
+  const res = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+  return new Uint8Array(await res.arrayBuffer());
+}
+export async function encodeShare(payload) {
+  const json = new TextEncoder().encode(JSON.stringify(payload));
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      return 'z' + b64urlFromBytes(await pipeBytes(json, new CompressionStream('deflate-raw')));
+    } catch {}
+  }
+  return 'j' + b64urlFromBytes(json);
+}
+export async function decodeShare(code) {
+  const c = (code || '').trim();
+  const kind = c[0];
+  const bytes = bytesFromB64url(c.slice(1));
+  let json;
+  if (kind === 'z') json = await pipeBytes(bytes, new DecompressionStream('deflate-raw'));
+  else if (kind === 'j') json = bytes;
+  else throw new Error('not a share code');
+  return JSON.parse(new TextDecoder().decode(json));
+}
+// Pull the share code out of a pasted link or text.
+export function shareCodeFrom(text) {
+  const m = /#\/receive\/([zj][A-Za-z0-9_-]+)/.exec(text || '') || /^\s*([zj][A-Za-z0-9_-]{20,})\s*$/.exec(text || '');
+  return m ? m[1] : null;
+}

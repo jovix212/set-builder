@@ -247,3 +247,16 @@ sup.ext { font-size: 0.68em; vertical-align: 0.5em; margin-left: 0.04em; }
 .chords-only { align-items: baseline; }
 .chords-only .c { margin-right: 0.6em; }
 .chords-only .sym { color: var(--muted); font-weight: 700; margin-right: 0.6em; }
+
+/* share / receive */
+.seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; margin: 6px 0 12px; }
+.seg button { flex: 1; border: 0; background: transparent; min-height: 40px; border-radius: 9px; color: var(--muted); }
+.seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px #0006; }
+.ok { color: var(--bar); font-weight: 600; margin: 12px 0 8px; }
+.warntext { color: var(--cue); }
+.warntext:empty { display: none; }
+.steps { margin: 4px 0 0; padding-left: 20px; }
+.steps li { margin: 6px 0; }
+.notice { border-color: var(--accent); }
+.notice p { margin: 6px 0 12px; }
+div.item { cursor: default; }

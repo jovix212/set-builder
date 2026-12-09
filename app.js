@@ -62,8 +62,17 @@ Than [Em]when we'd [D]first be[G]gun`,
 }
 
 // ---------- version ----------
-const APP_VERSION = '0.04';
+const APP_VERSION = '0.05';
 const CHANGELOG = [
+  {
+    v: '0.05', date: '2026-12-09', title: 'Share to another device',
+    items: [
+      ['new', 'Share all your songs and sets, or one set, with a link that works for 5, 15 or 30 minutes.'],
+      ['new', 'Receive in Settings: paste the link, check the list, tap Import. Nothing on the device is removed.'],
+      ['new', 'Opening a share link in Safari explains how to bring it into the Home Screen app.'],
+      ['removed', 'iCloud backup download and restore.'],
+    ],
+  },
   {
     v: '0.04', date: '2026-12-09', title: 'Stage buttons and cleaner chords',
     items: [
@@ -205,6 +214,8 @@ function route() {
   if (view === 'print') return viewPrint(a);
   if (view === 'settings') return viewSettings();
   if (view === 'changelog') return viewChangelog();
+  if (view === 'share') return viewShare(a, b);
+  if (view === 'receive') return viewReceive(a);
   return viewHome();
 }
 
@@ -257,7 +268,7 @@ function viewSet(id) {
     <ol class="songs">${set.songs.map((it, i) => songCard(set, it, i)).join('')}</ol>
     ${set.songs.length ? '' : '<p class="muted">No songs yet. Add the first one.</p>'}
     <a class="button wide addsong" href="#/add/${set.id}">＋ Add song</a>
-    <button class="link danger" id="del">Delete this set</button>
+    <div class="row between"><a class="button" href="#/share/set/${set.id}">Share this set</a><button class="link danger" id="del">Delete this set</button></div>
   </main>
   <div class="actionbar">
     <a class="button" href="#/print/${set.id}">PDF</a>
@@ -859,11 +870,11 @@ function viewSettings() {
       <label class="row"><input type="checkbox" id="lang2" ${settings.secondLang ? 'checked' : ''}> Show the second-language lines</label>
     </div>
     <div class="card">
-      <h2>Backup</h2>
-      <p class="muted">Songs and sets are saved only on this iPad. Download a backup to Files or iCloud Drive every few weeks.</p>
-      <div class="row wrap"><button class="primary" id="backup">Download backup</button>
-      <label class="button">Restore from backup<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
-      <p id="msg" class="muted"></p>
+      <h2>Move to another device</h2>
+      <p class="muted">Your songs and sets are saved on this device only. To copy them to your iPad or another phone, send a share link.</p>
+      <a class="button primary wide" href="#/share/all">Share all songs &amp; sets</a>
+      <div class="row"><input id="rcv" type="url" inputmode="url" placeholder="Paste a share link here to receive" autocomplete="off"><button id="receive">Receive</button></div>
+      <p id="rmsg" class="warntext"></p>
     </div>
     <div class="card">
       <h2>On stage</h2>
@@ -873,25 +884,123 @@ function viewSettings() {
   </main>`;
   $('#dark').onchange = (e) => { settings.theme = e.target.checked ? 'dark' : 'light'; saveSettings(); applyTheme(); };
   $('#lang2').onchange = (e) => { settings.secondLang = e.target.checked; saveSettings(); };
-  $('#backup').onclick = () => download(`set-builder-backup-${today()}.json`, JSON.stringify({ app: 'set-builder', version: 1, songs, sets, settings }, null, 1), 'application/json');
-  $('#restore').onchange = async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    try {
-      const data = JSON.parse(await f.text());
-      if (!Array.isArray(data.songs) || !Array.isArray(data.sets)) throw new Error('not a backup');
-      const byId = new Map(songs.map((s) => [s.id, s]));
-      for (const s of data.songs) byId.set(s.id, s);
-      songs = [...byId.values()];
-      const setIds = new Map(sets.map((s) => [s.id, s]));
-      for (const s of data.sets) setIds.set(s.id, s);
-      sets = [...setIds.values()];
-      saveSongs();
-      saveSets();
-      $('#msg').textContent = `Restored ${data.songs.length} songs and ${data.sets.length} sets.`;
-    } catch (err) {
-      $('#msg').textContent = 'That file is not a Set Builder backup.';
-    }
+  const doReceive = () => {
+    const code = L.shareCodeFrom($('#rcv').value);
+    if (!code) { $('#rmsg').textContent = "That doesn't look like a Set Builder share link."; return; }
+    go('#/receive/' + code);
+  };
+  $('#receive').onclick = doReceive;
+  $('#rcv').onkeydown = (e) => { if (e.key === 'Enter') doReceive(); };
+}
+
+// ---------- share link ----------
+const isStandalone = () => window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+function viewShare(scope, id) {
+  const set = scope === 'set' ? setById(id) : null;
+  if (scope === 'set' && !set) return go('#/');
+  const shareSongs = set ? songs.filter((s) => set.songs.some((x) => x.songId === s.id)) : songs;
+  const shareSets = set ? [set] : sets;
+  let mins = 15;
+  const back = set ? '#/set/' + set.id : '#/settings';
+  app.innerHTML = `${nav(set ? 'sets' : 'settings')}
+  <main class="page">
+    <a class="back" href="${back}">‹ ${set ? esc(set.name || 'Set') : 'Settings'}</a>
+    <h1>${set ? `Share “${esc(set.name || 'Set')}”` : 'Share all songs &amp; sets'}</h1>
+    <p class="muted">${shareSongs.length} song${shareSongs.length === 1 ? '' : 's'}${set ? '' : ` and ${shareSets.length} set${shareSets.length === 1 ? '' : 's'}`}. The songs travel inside the link itself, so nothing is uploaded.</p>
+    <div class="card">
+      <h2>Link works for</h2>
+      <div class="seg" id="seg">${[5, 15, 30].map((m) => `<button data-m="${m}" class="${m === mins ? 'on' : ''}">${m} min</button>`).join('')}</div>
+      <button class="primary wide" id="make">Share link</button>
+      <div id="result" hidden>
+        <p class="ok" id="okmsg"></p>
+        <button class="wide" id="copy">Copy link</button>
+        <input id="linkbox" readonly hidden aria-label="Share link">
+      </div>
+    </div>
+    <div class="card">
+      <h2>On the other device</h2>
+      <ol class="steps">
+        <li>Open <b>Set Builder</b> from the Home Screen.</li>
+        <li>Go to <b>Settings</b>, paste the link into <b>Receive</b>.</li>
+        <li>Check the list and tap <b>Import</b>. Songs already there are updated; nothing else is removed.</li>
+      </ol>
+    </div>
+  </main>`;
+  let url = '';
+  app.querySelectorAll('#seg button').forEach((b) => (b.onclick = () => {
+    mins = +b.dataset.m;
+    app.querySelectorAll('#seg button').forEach((x) => x.classList.toggle('on', x === b));
+    $('#result').hidden = true;
+  }));
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); $('#copy').textContent = 'Copied ✓'; }
+    catch { const lb = $('#linkbox'); lb.hidden = false; lb.value = url; lb.focus(); lb.select(); $('#copy').textContent = 'Select the link below and copy it'; }
+  };
+  $('#copy').onclick = copy;
+  $('#make').onclick = async () => {
+    const exp = Date.now() + mins * 60000;
+    const code = await L.encodeShare({ v: 1, exp, songs: shareSongs, sets: shareSets });
+    url = location.href.split('#')[0] + '#/receive/' + code;
+    $('#result').hidden = false;
+    $('#okmsg').textContent = `Link ready. It works until ${fmtTime(exp)}.`;
+    $('#copy').textContent = 'Copy link';
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Set Builder songs', url }); } catch {}
+    } else copy();
+  };
+}
+
+async function viewReceive(code) {
+  app.innerHTML = `${nav('settings')}<main class="page"><h1>Receive songs</h1><p class="muted">Opening the link…</p></main>`;
+  const main = $('main');
+  let data;
+  try {
+    data = await L.decodeShare(code);
+    if (!data || !Array.isArray(data.songs) || !Array.isArray(data.sets)) throw new Error('bad');
+  } catch {
+    main.innerHTML = `<h1>Receive songs</h1><p class="warntext">This link is damaged or incomplete. Ask for a new one, and copy the whole link.</p><a class="button" href="#/settings">Back to Settings</a>`;
+    return;
+  }
+  if (Date.now() > data.exp) {
+    main.innerHTML = `<h1>Link expired</h1><p class="muted">This link stopped working at ${fmtTime(data.exp)}. Make a new one on the other device.</p><a class="button" href="#/settings">Back to Settings</a>`;
+    return;
+  }
+  // iPhone/iPad: Safari and the Home Screen app keep separate songs
+  const inBrowser = isIOS() && !isStandalone();
+  const existing = new Set(songs.map((s) => s.id));
+  const updates = data.songs.filter((s) => existing.has(s.id)).length;
+  main.innerHTML = `
+    <h1>Receive songs</h1>
+    ${inBrowser ? `<div class="card notice">
+      <b>You opened this in Safari.</b>
+      <p>Your songs live in the Set Builder app on your Home Screen, which keeps its own copy. Copy the link, open the app, go to Settings and paste it into Receive.</p>
+      <button class="primary wide" id="copylink">Copy link</button>
+    </div>` : ''}
+    <p class="muted">${data.songs.length} song${data.songs.length === 1 ? '' : 's'}${data.sets.length ? ` and ${data.sets.length} set${data.sets.length === 1 ? '' : 's'}` : ''}. Link works until ${fmtTime(data.exp)}.${updates ? ` ${updates} of these songs are already here and will be updated.` : ''}</p>
+    <ul class="list">${data.sets.map((st) => `<li><div class="item"><span class="item-main"><b>${esc(st.name || 'Set')}</b><span class="muted">Set · ${esc(st.date || '')} · ${st.songs.length} songs</span></span></div></li>`).join('')}
+    ${data.songs.map((so) => `<li><div class="item"><span class="item-main"><b>${esc(so.title || 'Untitled')}</b><span class="muted">${existing.has(so.id) ? 'Update' : 'New'}</span></span><span class="keybadge">${fmtKey(so.key || '')}</span></div></li>`).join('')}</ul>
+    <button class="${inBrowser ? '' : 'primary '}wide" id="import">${inBrowser ? 'Import into Safari instead' : 'Import'}</button>
+    <a class="button wide" href="#/settings" style="margin-top:10px">Cancel</a>`;
+  if ($('#copylink')) $('#copylink').onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); $('#copylink').textContent = 'Copied ✓ Now open the app'; }
+    catch { $('#copylink').textContent = 'Copy the link from the address bar instead'; }
+  };
+  $('#import').onclick = () => {
+    if (Date.now() > data.exp) return viewReceive(code);
+    const byId = new Map(songs.map((s) => [s.id, s]));
+    for (const s of data.songs) byId.set(s.id, s);
+    songs = [...byId.values()];
+    const setIds = new Map(sets.map((s) => [s.id, s]));
+    for (const s of data.sets) setIds.set(s.id, s);
+    sets = [...setIds.values()];
+    saveSongs();
+    saveSets();
+    main.innerHTML = `<h1>Imported ✓</h1><p class="muted">${data.songs.length} song${data.songs.length === 1 ? '' : 's'}${data.sets.length ? ` and ${data.sets.length} set${data.sets.length === 1 ? '' : 's'}` : ''} are on this device now.</p>
+      <a class="button primary wide" href="${data.sets.length === 1 ? '#/set/' + data.sets[0].id : '#/'}">${data.sets.length === 1 ? 'Open the set' : 'Go to Sets'}</a>`;
+    history.replaceState(null, '', '#/receive-done');
   };
 }
 
@@ -911,14 +1020,6 @@ function viewChangelog() {
   </main>`;
 }
 
-function download(name, text, type) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-}
 
 
 // ---------- start ----------

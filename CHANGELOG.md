@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.05 · 9 Dec 2026 · Share to another device
+- **New:** share all songs and sets, or one set, with a link that works for 5, 15 or 30 minutes.
+- **New:** Receive in Settings: paste the link, check the list, Import (merges, removes nothing).
+- **New:** a share link opened in Safari explains how to bring it into the Home Screen app.
+- **Removed:** iCloud backup download and restore.
+
 ## v0.04 · 9 Dec 2026 · Stage buttons and cleaner chords
 - **New:** round buttons on stage: ✕ exit, − key down, + key up.
 - **New:** header shows how far you transposed on stage (e.g. +2).
