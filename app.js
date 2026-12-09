@@ -62,8 +62,17 @@ Than [Em]when we'd [D]first be[G]gun`,
 }
 
 // ---------- version ----------
-const APP_VERSION = '0.05';
+const APP_VERSION = '0.05.1';
 const CHANGELOG = [
+  {
+    v: '0.05.1', date: '2026-12-09', title: 'Updates arrive reliably',
+    items: [
+      ['fixed', 'The app checks for a new version every time you open it or switch back to it. One reopen is enough.'],
+      ['new', 'If a new version arrives while you are using the app, a bar at the top says "New version ready · Tap to update". It never appears or reloads on stage.'],
+      ['new', 'Settings has a "Check for updates" link next to the version number.'],
+      ['fixed', 'An update can no longer mix old and new files.'],
+    ],
+  },
   {
     v: '0.05', date: '2026-12-09', title: 'Share to another device',
     items: [
@@ -880,7 +889,19 @@ function viewSettings() {
       <p class="muted">Tap the right side of the screen (or swipe left) for the next song and the left side for the previous one. The round buttons at the bottom are ✕ exit, − key down and + key up; the header shows how far you moved, like +2. A long song pages first, then moves on. The screen stays awake while on stage.</p>
     </div>
     <p class="version muted">Set Builder <span class="vnum">v${APP_VERSION}</span> · <a href="#/changelog">What's new</a></p>
+    <p class="version-msg"><button class="link" id="chkupd">Check for updates</button><span id="updmsg" class="muted small"></span></p>
   </main>`;
+  $('#chkupd').onclick = async () => {
+    const msg = $('#updmsg');
+    if (!('serviceWorker' in navigator)) { msg.textContent = 'Updates are not available here.'; return; }
+    msg.textContent = 'Checking…';
+    reloadAsked = true; // if a new version arrives now, load it straight away
+    try {
+      const r = await checkForUpdate();
+      msg.textContent = r === 'found' ? 'New version found. Loading it…' : r === 'latest' ? `You have the latest version (v${APP_VERSION}).` : 'Could not check right now.';
+      if (r !== 'found') reloadAsked = false;
+    } catch { msg.textContent = 'No connection. Try again when you are online.'; }
+  };
   $('#dark').onchange = (e) => { settings.theme = e.target.checked ? 'dark' : 'light'; saveSettings(); applyTheme(); };
   $('#lang2').onchange = (e) => { settings.secondLang = e.target.checked; saveSettings(); };
   const doReceive = () => {
@@ -1033,15 +1054,46 @@ function cleanupEmpty() {
   saveSongs();
   saveSets();
 }
+// ---------- updates ----------
+// The app asks for a new version every time it is opened or brought back to the front.
+// If one arrives within a few seconds of opening, it reloads straight away (one reopen is enough).
+// Later, or while on stage, it shows a bar instead: tap it to reload. Never reloads mid-song.
+let updateReady = false;
+let lastOpen = Date.now();
+let reloadAsked = false; // set by Settings → Check for updates
+function showUpdateBar() {
+  if (!updateReady || document.body.classList.contains('on-stage') || document.getElementById('updatebar')) return;
+  const bar = document.createElement('button');
+  bar.id = 'updatebar';
+  bar.className = 'updatebar';
+  bar.textContent = 'New version ready · Tap to update';
+  bar.onclick = () => location.reload();
+  document.body.appendChild(bar);
+}
+async function checkForUpdate() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return 'none';
+  await reg.update();
+  return reg.installing || reg.waiting || updateReady ? 'found' : 'latest';
+}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-  // A new version took over: reload to use it, but never in the middle of playing.
-  let reloaded = false;
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded || document.body.classList.contains('on-stage')) return;
-    reloaded = true;
-    location.reload();
+    if (!hadController) { hadController = true; return; } // first install: nothing to reload
+    if (updateReady) return;
+    updateReady = true;
+    const justOpened = reloadAsked || Date.now() - lastOpen < 8000;
+    const editing = /^#\/(add|song|receive)\b/.test(location.hash);
+    if (justOpened && !editing && !document.body.classList.contains('on-stage')) location.reload();
+    else showUpdateBar();
   });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    lastOpen = Date.now();
+    checkForUpdate().catch(() => {});
+  });
+  window.addEventListener('hashchange', showUpdateBar);
 }
 route();
 

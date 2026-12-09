@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.05.1 · 9 Dec 2026 · Updates arrive reliably
+- **Fixed:** the app checks for a new version every time it is opened or brought back to the front; one reopen is enough.
+- **New:** if an update arrives while you're using the app, a "New version ready · Tap to update" bar appears (never on stage).
+- **New:** "Check for updates" in Settings under the version number.
+- **Fixed:** an update can no longer mix old and new files.
+
 ## v0.05 · 9 Dec 2026 · Share to another device
 - **New:** share one set (with its songs) by link; the link works for 5, 15 or 30 minutes.
 - **New:** Receive in Settings: paste the link, check the list, Import (merges, removes nothing).

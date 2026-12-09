@@ -43,4 +43,4 @@ band cues (`Hold D`, `Drop`, `Build`, `Wash`, `Slow Down`), number progressions
 - `app.js` screens; `style.css`; `sw.js` offline cache; `manifest.webmanifest`
 - Run tests: `node test/run.mjs`
 
-When you change any app file, bump `APP_VERSION` and add a `CHANGELOG` entry in `app.js`, update `CHANGELOG.md`, and set the same version in `sw.js` so devices pick up the update.
+When you change any app file, bump `APP_VERSION` and add a `CHANGELOG` entry in `app.js`, update `CHANGELOG.md`, and set the same version in `sw.js` so devices pick up the update. The app checks for a new `sw.js` on every open and every return to the front; an update found within 8 seconds of opening reloads at once, otherwise a "Tap to update" bar shows (never on stage).
