@@ -18,7 +18,7 @@ only on the device (browser storage); nothing is uploaded.
 3. If the leader sent a flow for a song, tap **Paste leader's flow** on that song. No flow means the chart plays as written.
 4. **Go on stage**. Next song: pedal, right arrow, tap the right side or swipe left. On a phone, long songs scroll.
 5. **PDF** makes a PDF of the whole set.
-6. **Move to another device:** Settings → Share all songs & sets (or Share this set on a set). The data is inside the link (after `#`), so nothing is uploaded. The link stops importing after 5, 15 or 30 minutes; this is checked by the app.
+6. **Move to another device:** open a set and tap Share this set (one set per link). The data is inside the link (after `#`), so nothing is uploaded. The link stops importing after 5, 15 or 30 minutes; this is checked by the app.
 
 ## Writing charts (ChordPro)
 ```

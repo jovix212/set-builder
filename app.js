@@ -67,7 +67,7 @@ const CHANGELOG = [
   {
     v: '0.05', date: '2026-12-09', title: 'Share to another device',
     items: [
-      ['new', 'Share all your songs and sets, or one set, with a link that works for 5, 15 or 30 minutes.'],
+      ['new', 'Share one set (with its songs) by link. The link works for 5, 15 or 30 minutes.'],
       ['new', 'Receive in Settings: paste the link, check the list, tap Import. Nothing on the device is removed.'],
       ['new', 'Opening a share link in Safari explains how to bring it into the Home Screen app.'],
       ['removed', 'iCloud backup download and restore.'],
@@ -871,8 +871,7 @@ function viewSettings() {
     </div>
     <div class="card">
       <h2>Move to another device</h2>
-      <p class="muted">Your songs and sets are saved on this device only. To copy them to your iPad or another phone, send a share link.</p>
-      <a class="button primary wide" href="#/share/all">Share all songs &amp; sets</a>
+      <p class="muted">Your songs and sets are saved on this device only. To send a set to your iPad or another phone, open the set and tap <b>Share this set</b>. One set per link, with its songs.</p>
       <div class="row"><input id="rcv" type="url" inputmode="url" placeholder="Paste a share link here to receive" autocomplete="off"><button id="receive">Receive</button></div>
       <p id="rmsg" class="warntext"></p>
     </div>
@@ -900,7 +899,7 @@ const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', m
 
 function viewShare(scope, id) {
   const set = scope === 'set' ? setById(id) : null;
-  if (scope === 'set' && !set) return go('#/');
+  if (!set) return go('#/'); // one set per share
   const shareSongs = set ? songs.filter((s) => set.songs.some((x) => x.songId === s.id)) : songs;
   const shareSets = set ? [set] : sets;
   let mins = 15;

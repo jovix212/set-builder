@@ -1,5 +1,5 @@
 // Offline cache for Set Builder. Bump VERSION when files change.
-const VERSION = 'sb-v0.05'; // keep in step with APP_VERSION in app.js
+const VERSION = 'sb-v0.05.1'; // keep in step with APP_VERSION in app.js
 const FILES = ['./', './index.html', './style.css', './app.js', './lib.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
