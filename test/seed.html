@@ -1,0 +1,84 @@
+<!DOCTYPE html><meta charset="utf-8"><script type="module">
+import * as L from '../lib.js';
+import { MSG1, MSG2 } from './examples.mjs';
+const s1 = { id: 's1', title: 'Morning Light', aka: ['晨光'], artist: 'Test song (made up)', key: 'D', tempo: '74', ccli: '', source: 'https://example.com/morning-light', body: `{c: Intro}
+[D] [A] [Bm] [G]
+
+{c: Verse 1}
+[D]Hear the sound of [A]rain
+> 听见雨声落下
+[Bm]Falling on the [G]plain
+> 落在平原之上
+[D]Every heart is [A]waiting
+> 每颗心都在等候
+[G]For the light a[A]gain
+> 等候光再来临
+
+{c: Verse 2}
+[D]Morning on the [A]hill
+> 晨光照在山岗
+[Bm]All the earth is [G]still
+> 全地都安静
+
+{c: Verse 3}
+[D]When the night is [A]long
+> 黑夜虽然漫长
+[Bm]You remain my [G]song
+> 你仍是我的诗歌
+
+{c: Pre Chorus}
+[G]Lift your [A]eyes
+> 抬起你的眼
+[Bm]Dawn is [A]near
+> 黎明已近
+
+{c: Chorus}
+[D]Light of the [A]morning
+> 早晨的光
+[Bm]Shine on [G]me
+> 照耀着我
+[D]Light of the [A]morning
+> 早晨的光
+[G]Set me [A]free [D]
+> 使我自由
+
+{c: Bridge}
+[G]You are [D/F#]faithful
+> 你是信实
+[Em]You are [A]here
+> 你在这里`};
+const s2 = { id: 's2', title: 'River Song', aka: ['江河之歌'], key: 'E', body: `{c: Intro}
+[E] [B] [C#m] [A]
+{c: Refrain}
+[E]Oh the river [B]flows
+{c: Verse 1}
+[E]Line one of [B]verse one
+{c: Verse 2}
+[E]Line one of [B]verse two
+{c: Verse 3}
+[C#m]Line one of [A]verse three
+{c: Verse 4}
+[C#m]Line one of [A]verse four
+{c: Pre-Chorus}
+[A]Rising [B]up
+{c: Chorus 1}
+[E]Chorus one [B]line [C#m]here [A]
+{c: Chorus 2}
+[A]I won't be [B]quiet [E]
+{c: Interlude}
+[E] [A] [E] [B]
+{c: Bridge}
+[A]Bridge [B]line [C#m]repeat
+{c: Instrumental}
+[E] [B] [C#m] [A]`};
+const songs = [s1, s2];
+const p1 = L.parseFlowMessage(MSG1, songs), p2 = L.parseFlowMessage(MSG2, songs);
+const set = { id: 'set1', name: 'Test Sunday', date: '2026-12-13', songs: [
+  { songId: 's1', key: 'D', flowText: p1[0].items.map(i=>i.raw).join('\n') },
+  { songId: 's2', key: 'F', flowText: p2[0].items.map(i=>i.raw).join('\n') },
+]};
+localStorage.setItem('sb.songs', JSON.stringify(songs));
+localStorage.setItem('sb.sets', JSON.stringify([set]));
+localStorage.setItem('sb.settings', JSON.stringify({ theme: new URLSearchParams(location.search).get('theme') || 'dark', repeats: 'compact', secondLang: true }));
+location.href = '../index.html' + (location.hash || '#/stage/set1/1');
+</script>
