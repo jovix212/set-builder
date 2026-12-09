@@ -42,4 +42,4 @@ band cues (`Hold D`, `Drop`, `Build`, `Wash`, `Slow Down`), number progressions
 - `app.js` screens; `style.css`; `sw.js` offline cache; `manifest.webmanifest`
 - Run tests: `node test/run.mjs`
 
-When you change any app file, bump `VERSION` in `sw.js` so iPads pick up the update.
+When you change any app file, bump `APP_VERSION` and add a `CHANGELOG` entry in `app.js`, update `CHANGELOG.md`, and set the same version in `sw.js` so devices pick up the update.

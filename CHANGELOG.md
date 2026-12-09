@@ -1,0 +1,23 @@
+# Changelog
+
+## v0.03 · 9 Dec 2026 · Cleaner charts, full screen
+- **Fixed:** lines are never cut or wrapped; every line keeps the original chart's break.
+- **Fixed:** sections played again are shown in full.
+- **Fixed:** chords like B5 or C2 are no longer read as section names (saved songs are fixed too).
+- **Better:** landscape uses the whole screen; songs flow across columns and page sideways.
+- **Better:** song screen is just title, key and chart.
+- **Removed:** ChordPro download and extra song details.
+- **New:** version number and changelog in Settings.
+
+## v0.02 · 9 Dec 2026 · Song-first and phone-friendly
+- **New:** add songs from your library or by pasting a chart from a chord website.
+- **New:** leader's flow is optional per song.
+- **New:** key − / + on every song and on stage.
+- **Better:** pasted charts drop site clutter, convert Capo, read Chinese key lines.
+- **Better:** every screen redesigned for phones; long songs scroll on a phone.
+
+## v0.01 · 9 Dec 2026 · First version
+- **New:** reads the leader's flow (repeats, cues, number chords, key changes).
+- **New:** transposes and shows one song per page with English and Chinese lines.
+- **New:** works offline from the Home Screen; pedal, tap and swipe to turn pages.
+- **New:** PDF backup of the whole set.

@@ -196,6 +196,10 @@ export function parseSectionHeader(line) {
     num = ab.num;
     rest = s.split(/\s+/).slice(1).join(' ');
     if (/^[A-G]$/.test(s)) return null; // a lone chord name, not a header
+    // "B5", "C2", "B7" are chords (power chord, sus2...). Only B1/C1/B3/C3 style are read as Bridge 1 / Chorus 3.
+    const first = s.split(/\s+/)[0];
+    if (/^[A-G]/.test(first) && isChord(first) && !/^[A-G](1|3)$/.test(first)) return null;
+    if (isChordLine(s) && !/^[A-G](1|3)$/.test(s)) return null;
   }
   // anything left must be a repeat marker or short note in brackets
   const note = rest.replace(/^[-–:]\s*/, '').trim();
@@ -500,7 +504,9 @@ export function parseBody(body) {
       const c = /^\{\s*(?:c|comment|ci|cb)\s*:\s*(.*?)\s*\}$/i.exec(t);
       if (c) {
         if (!cur) start('section', null, '');
-        cur.lines.push({ kind: 'comment', text: c[1] });
+        // older imports saved chord lines like "B5" as {c: B5}: show them as chords again
+        if (isChordLine(c[1])) cur.lines.push(parseLine(chordOnlyToPro(c[1])));
+        else cur.lines.push({ kind: 'comment', text: c[1] });
       }
       continue; // other directives ignored
     }

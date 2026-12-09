@@ -61,6 +61,42 @@ Than [Em]when we'd [D]first be[G]gun`,
   saveSongs();
 }
 
+// ---------- version ----------
+const APP_VERSION = '0.03';
+const CHANGELOG = [
+  {
+    v: '0.03', date: '2026-12-09', title: 'Cleaner charts, full screen',
+    items: [
+      ['fixed', 'Lines are never cut or wrapped. Every line keeps the break from the original chart.'],
+      ['fixed', 'Sections played again are shown in full, not shortened to the first line.'],
+      ['fixed', 'Chords like B5 or C2 are no longer mistaken for section names. Songs already saved are fixed too.'],
+      ['improved', 'Landscape uses the whole screen: songs flow across columns and page sideways with the pedal or a tap.'],
+      ['improved', 'Song screen is just title, key and chart.'],
+      ['removed', 'ChordPro download and the extra song details (artist, tempo, CCLI and others).'],
+      ['new', 'Version number and this changelog in Settings.'],
+    ],
+  },
+  {
+    v: '0.02', date: '2026-12-09', title: 'Song-first and phone-friendly',
+    items: [
+      ['new', 'Add songs to a set from your songs, or paste a new chart from a chord website.'],
+      ['new', "Leader's flow is optional for each song. No flow plays the chart as written."],
+      ['new', 'Key − / + on every song and on stage.'],
+      ['improved', 'Pasted charts drop site clutter, turn Capo into the real key and read Chinese key lines.'],
+      ['improved', 'Every screen redesigned for phones. Long songs scroll on a phone.'],
+    ],
+  },
+  {
+    v: '0.01', date: '2026-12-09', title: 'First version',
+    items: [
+      ['new', "Reads the leader's flow (repeats, Hold / Drop / Build cues, 1654 number chords, key changes)."],
+      ['new', 'Transposes to the service key and shows one song per page with English and Chinese lines.'],
+      ['new', 'Works offline after installing to the Home Screen. Pedal, tap and swipe to turn pages.'],
+      ['new', 'PDF of the whole set as a backup.'],
+    ],
+  },
+];
+
 // ---------- helpers ----------
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) =>
@@ -111,6 +147,12 @@ function confirmInline(btn, text) {
 }
 const flowItems = (text) => (text || '').split('\n').flatMap(L.parseFlowLine);
 
+// Run again once web/system fonts have loaded (widths change when a fallback font swaps in).
+function afterFonts(fn) {
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(fn));
+  setTimeout(fn, 400);
+}
+
 // ---------- router ----------
 const app = $('#app');
 window.addEventListener('hashchange', route);
@@ -131,6 +173,7 @@ function route() {
   if (view === 'stage') return viewStage(a, +b || 0);
   if (view === 'print') return viewPrint(a);
   if (view === 'settings') return viewSettings();
+  if (view === 'changelog') return viewChangelog();
   return viewHome();
 }
 
@@ -356,7 +399,10 @@ function viewSong(id, setId) {
   app.innerHTML = `${nav(set ? 'sets' : 'library')}
   <main class="page">
     <div class="row between"><a class="back" href="${back}">‹ ${esc(set ? set.name || 'Set' : 'Songs')}</a><span class="muted small" id="saved"></span></div>
-    <input class="title-input" id="title" value="${esc(song.title)}" placeholder="Song title">
+    <div class="titlerow">
+      <input class="title-input" id="title" value="${esc(song.title)}" placeholder="Song title">
+      <label class="keyfield"><span class="muted small">Original key</span><select id="key">${keyOptions(song.key)}</select></label>
+    </div>
     <section class="card" id="paste" ${showPaste ? '' : 'hidden'}>
       <h2>Paste chords &amp; lyrics</h2>
       <p class="muted small">Open the version you want on a chord website, select the whole chart, copy, and paste it here. Ads, tuning lines and links are removed. If the site says Capo, the chords are moved up so you play in the real key. Chinese lines under English lines (or the other way round) are kept as the second language.</p>
@@ -373,33 +419,18 @@ function viewSong(id, setId) {
       <div class="preview" id="preview"></div>
       <button class="link" id="repaste">Paste a different version</button>
     </section>
-    <details class="card" id="details">
-      <summary><b>Song details</b> <span class="muted small">key, other titles, source</span></summary>
-      <div class="grid">
-        <label>Original key<select id="key">${keyOptions(song.key)}</select></label>
-        <label>Other titles (e.g. Chinese), comma separated<input id="aka" value="${esc((song.aka || []).join(', '))}"></label>
-        <label>Writers / artist<input id="artist" value="${esc(song.artist || '')}"></label>
-        <label>Tempo (bpm)<input id="tempo" inputmode="numeric" value="${esc(song.tempo || '')}"></label>
-        <label>CCLI number<input id="ccli" inputmode="numeric" value="${esc(song.ccli || '')}"></label>
-        <label class="wide">Source (link or where it came from)<input id="source" value="${esc(song.source || '')}"></label>
-        <label>Source date<input id="sourceDate" type="date" value="${esc(song.sourceDate || '')}"></label>
-      </div>
-    </details>
     <details class="card" id="raw">
       <summary><b>Edit chart text</b> <span class="muted small">fix a chord or a lyric</span></summary>
       <p class="muted small">[G] is a chord, placed just before the word it falls on. {c: Chorus} starts a section. A line starting with &gt; is the second-language line.</p>
       <textarea id="body" rows="18" spellcheck="false">${esc(song.body || '')}</textarea>
     </details>
-    <div class="row wrap"><button id="export">Download .chordpro file</button></div>
     <button class="link danger" id="del">Delete this song</button>
   </main>
   ${set ? `<div class="actionbar"><a class="button primary grow" href="${back}">Done</a></div>` : ''}`;
   if (set) $('main').classList.add('with-actionbar');
 
-  const fields = ['title', 'artist', 'tempo', 'ccli', 'source', 'sourceDate'];
   const save = () => {
-    for (const f of fields) song[f] = $('#' + f).value.trim();
-    song.aka = $('#aka').value.split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
+    song.title = $('#title').value.trim();
     const newKey = $('#key').value;
     if (newKey !== song.key) {
       if (setItem && (!setItem.key || setItem.key === song.key)) setItem.key = newKey;
@@ -416,10 +447,23 @@ function viewSong(id, setId) {
     $('#previewwrap').hidden = !song.body;
     if (!song.body) return;
     const blocks = L.resolveFlow(song, null, previewKey || song.key);
-    $('#preview').innerHTML = renderBlocks(blocks, { repeats: 'full' });
+    const pv = $('#preview');
+    pv.innerHTML = `<div class="pinner">${renderBlocks(blocks, { repeats: 'full' })}</div>`;
+    // shrink the text so the longest line fits: lines are never cut
+    const fitPreview = () => {
+      const inner = pv.firstElementChild;
+      if (!inner) return;
+      inner.style.fontSize = '17px';
+      let widest = 0;
+      inner.querySelectorAll('.ln').forEach((e) => { widest = Math.max(widest, e.offsetWidth); });
+      const avail = inner.clientWidth;
+      if (widest > avail) inner.style.fontSize = Math.max(9, Math.floor((17 * avail) / widest)) + 'px';
+    };
+    fitPreview();
+    afterFonts(fitPreview);
     $('.pstep .kpick').innerHTML = keyOptions(previewKey || song.key);
   };
-  ['title', 'artist', 'tempo', 'ccli', 'source', 'sourceDate', 'aka'].forEach((f) => ($('#' + f).oninput = save));
+  $('#title').oninput = save;
   $('#body').oninput = save;
   $('#key').onchange = save;
   wireStepper($('.pstep'), () => previewKey || song.key, (k) => {
@@ -437,16 +481,13 @@ function viewSong(id, setId) {
     if (!body.trim()) { $('#found').textContent = "Couldn't find chords or lyrics in that text."; return; }
     if (meta.title && !$('#title').value.trim()) $('#title').value = meta.title;
     if (meta.key) $('#key').innerHTML = keyOptions(meta.key);
-    if (meta.artist && !$('#artist').value.trim()) $('#artist').value = meta.artist;
-    if (meta.tempo && !$('#tempo').value.trim()) $('#tempo').value = meta.tempo;
-    if (meta.ccli && !$('#ccli').value.trim()) $('#ccli').value = meta.ccli;
     const url = $('#srcurl').value.trim() || meta.source || '';
-    if (url) { $('#source').value = url; $('#sourceDate').value = today(); }
+    if (url) { song.source = url; song.sourceDate = today(); }
     $('#body').value = body;
     $('#import').value = '';
     if (!$('#title').value.trim()) $('#title').value = 'New song';
     const bits = [`${meta.sections || 0} section${meta.sections === 1 ? '' : 's'}`];
-    if (meta.key) bits.push(`key ${meta.key}${meta.keyGuessed ? ' (guessed from the first chord, check it in Song details)' : ''}`);
+    if (meta.key) bits.push(`key ${meta.key}${meta.keyGuessed ? ' (guessed from the first chord, change it next to the title if wrong)' : ''}`);
     if (meta.capo) bits.push(`capo ${meta.capo}, so chords were moved up ${meta.capo} semitone${meta.capo > 1 ? 's' : ''}`);
     $('#found').textContent = 'Found ' + bits.join(', ') + '.';
     if (setItem) setItem.key = meta.key || setItem.key;
@@ -454,7 +495,6 @@ function viewSong(id, setId) {
     save();
     setPaste(false);
   };
-  $('#export').onclick = () => download(`${song.title || 'song'}.chordpro`, L.songToChordPro(song), 'text/plain');
   $('#del').onclick = (e) => {
     if (!confirmInline(e.target, 'Tap again to delete the song')) return;
     songs = songs.filter((s) => s !== song);
@@ -489,7 +529,7 @@ function renderLine(ln, semis, flats, opts) {
 }
 
 function renderBlocks(blocks, opts = {}) {
-  const repeats = opts.repeats || settings.repeats;
+  const repeats = 'full'; // sections are always shown in full
   const secondLang = opts.secondLang ?? settings.secondLang;
   return blocks
     .map((b) => {
@@ -514,24 +554,70 @@ function renderBlocks(blocks, opts = {}) {
     .join('');
 }
 
-// Fit content into a box: choose columns + font size so nothing overflows.
+// Widest chart line at 20px. Lines never wrap, so a column must be at least this wide (scaled).
+function widestLine(inner) {
+  const cc = inner.style.columnCount, fs = inner.style.fontSize;
+  inner.style.columnCount = 1;
+  inner.style.fontSize = '20px';
+  let m = 0;
+  inner.querySelectorAll('.ln').forEach((e) => { m = Math.max(m, e.offsetWidth); });
+  inner.style.columnCount = cc;
+  inner.style.fontSize = fs;
+  return m;
+}
+
+// Fit a song into the box: columns + the largest font where nothing overflows and no line is cut.
 function fitBox(box, maxCols) {
   const inner = box.firstElementChild;
-  let best = { size: 9, cols: maxCols };
+  const w20 = widestLine(inner);
+  const W = box.clientWidth;
+  let best = { size: 0, cols: 1 };
   for (let cols = 1; cols <= maxCols; cols++) {
     inner.style.columnCount = cols;
     let lo = 9, hi = 34, ok = 0;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       inner.style.fontSize = mid + 'px';
-      const fits = inner.scrollHeight <= box.clientHeight + 1 && inner.scrollWidth <= box.clientWidth + 1;
+      const colW = (W - (cols - 1) * 2 * mid) / cols; // column-gap is 2em
+      const fits = (w20 * mid) / 20 <= colW + 1 && inner.scrollHeight <= box.clientHeight + 1 && inner.scrollWidth <= W + 1;
       if (fits) { ok = mid; lo = mid + 1; } else hi = mid - 1;
     }
-    if (ok > best.size + 1 || (ok > best.size && cols < best.cols) || (best.size === 9 && ok >= 9 && cols === 1)) best = { size: ok, cols };
+    if (ok > best.size + 1 || (ok > best.size && cols < best.cols)) best = { size: ok, cols };
   }
   inner.style.columnCount = best.cols;
-  inner.style.fontSize = best.size + 'px';
-  return best;
+  inner.style.fontSize = (best.size || 9) + 'px';
+  return { ...best, w20 };
+}
+
+// When a song can't fit one screen at a readable size:
+// portrait scrolls down in one column; landscape fills the screen with columns and pages sideways.
+function layoutStage(box, minSize, readSize) {
+  const inner = box.firstElementChild;
+  box.classList.remove('hscroll', 'scroll', 'wrap');
+  inner.style.width = '';
+  const landscape = window.innerWidth > window.innerHeight;
+  const best = fitBox(box, landscape ? 4 : 2);
+  if (best.size >= minSize) return 'fit';
+  const W = box.clientWidth;
+  if (landscape) {
+    const f = Math.max(11, Math.min(readSize, Math.floor((20 * W) / best.w20)));
+    const lineW = (best.w20 * f) / 20;
+    const gap = 2 * f;
+    const cols = Math.max(1, Math.floor((W + gap) / (Math.max(lineW, 240) + gap)));
+    // one wide column: grow the text to use the width
+    const fw = cols === 1 ? Math.max(f, Math.min(22, Math.floor((20 * W) / best.w20))) : f;
+    box.classList.add('hscroll');
+    inner.style.fontSize = fw + 'px';
+    inner.style.columnCount = cols;
+    inner.style.width = W + 'px';
+    return 'h';
+  }
+  let f = Math.min(readSize, Math.floor((20 * W) / best.w20));
+  box.classList.add('scroll');
+  if (f < 11) { f = 13; box.classList.add('wrap'); }
+  inner.style.columnCount = 1;
+  inner.style.fontSize = f + 'px';
+  return 'v';
 }
 
 function songPage(set, i, opts = {}) {
@@ -554,7 +640,7 @@ function songPage(set, i, opts = {}) {
     </header>
     <div class="flowstrip">${strip}</div>
     <div class="fit"><div class="inner">${renderBlocks(blocks, opts)}</div></div>
-    <footer><span>${song.ccli ? 'CCLI ' + esc(song.ccli) : ''}${song.source ? ' · ' + esc(shortSource(song.source)) : ''}</span><span>${nextSong ? `Next: <b>${esc(nextSong.title)}</b> (${esc(next.key || nextSong.key)})` : 'End of set'}</span></footer>
+    <footer><span>${song.source ? esc(shortSource(song.source)) : ''}</span><span class="more"></span><span>${nextSong ? `Next: <b>${esc(nextSong.title)}</b> (${esc(next.key || nextSong.key)})` : 'End of set'}</span></footer>
   </section>`;
 }
 function shortSource(s) {
@@ -602,28 +688,27 @@ function viewStage(id, page) {
   document.body.classList.add('on-stage');
   const total = set.songs.length + 1; // page 0 = overview
   page = Math.max(0, Math.min(page, total - 1));
-  let scrollMode = false;
+  let scrollMode = 'fit';
   const draw = () => {
     app.innerHTML = `<div class="stage">${page === 0 ? overviewPage(set) : songPage(set, page - 1)}
       <div class="toolbar hidden">
         <a class="button" href="#/set/${set.id}">✕ Exit</a>
         ${page > 0 ? `<button id="kdown">Key −</button><button id="kup">Key +</button>` : ''}
         <button id="theme">${settings.theme === 'dark' ? 'Light' : 'Dark'}</button>
-        <button id="rep">${settings.repeats === 'compact' ? 'Full repeats' : 'Short repeats'}</button>
       </div></div>`;
     const box = $('.fit', app);
-    scrollMode = false;
-    if (box) {
-      const landscape = window.innerWidth > window.innerHeight;
-      const best = fitBox(box, landscape ? 3 : 2);
-      // Too small to read (usually a phone): one column at a readable size, scroll within the song.
-      if (best.size < (isPhone() ? 15 : 12)) {
-        scrollMode = true;
-        box.classList.add('scroll');
-        const inner = box.firstElementChild;
-        inner.style.columnCount = 1;
-        inner.style.fontSize = (isPhone() ? 17 : 16) + 'px';
-      }
+    const doLayout = () => (scrollMode = box ? layoutStage(box, isPhone() ? 14 : 12, isPhone() ? 17 : 20) : 'fit');
+    doLayout();
+    // fonts (Chinese especially) can arrive a moment later and change line widths: lay out again
+    afterFonts(() => { if (box.isConnected) { doLayout(); box.dispatchEvent(new Event('scroll')); } });
+    if (box && scrollMode !== 'fit') {
+      const more = $('.more', app);
+      const upd = () => {
+        const atEnd = scrollMode === 'h' ? box.scrollLeft >= box.scrollWidth - box.clientWidth - 4 : box.scrollTop >= box.scrollHeight - box.clientHeight - 4;
+        more.textContent = atEnd ? '' : scrollMode === 'h' ? 'more →' : 'more ↓';
+      };
+      box.addEventListener('scroll', upd, { passive: true });
+      upd();
     }
     const tb = $('.toolbar');
     tb.onclick = (e) => e.stopPropagation();
@@ -635,12 +720,11 @@ function viewStage(id, page) {
       $('#kdown', tb).onclick = () => change(-1);
     }
     $('#theme', tb).onclick = () => { settings.theme = settings.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(); draw(); $('.toolbar').classList.remove('hidden'); };
-    $('#rep', tb).onclick = () => { settings.repeats = settings.repeats === 'compact' ? 'full' : 'compact'; saveSettings(); draw(); $('.toolbar').classList.remove('hidden'); };
     $('.stage').onclick = (e) => {
       if (e.target.closest('a,button,select')) return;
       const x = e.clientX / window.innerWidth;
-      if (x < 0.28) prev();
-      else if (x > 0.72) next();
+      if (x < 0.28) step(-1);
+      else if (x > 0.72) step(1);
       else $('.toolbar').classList.toggle('hidden');
     };
   };
@@ -653,21 +737,25 @@ function viewStage(id, page) {
   };
   const next = () => show(page + 1);
   const prev = () => show(page - 1);
-  // In scroll mode, down/page-down scroll first and only move to the next song at the bottom.
-  const scrollOr = (dir) => {
-    const box = $('.fit.scroll', app);
-    if (box) {
+  // Pedal, arrows and taps page through a long song first, then move to the next song.
+  const step = (dir) => {
+    const box = $('.fit', app);
+    if (box && scrollMode === 'v') {
       const max = box.scrollHeight - box.clientHeight;
       if (dir > 0 && box.scrollTop < max - 4) return box.scrollBy({ top: box.clientHeight * 0.85, behavior: 'smooth' });
       if (dir < 0 && box.scrollTop > 4) return box.scrollBy({ top: -box.clientHeight * 0.85, behavior: 'smooth' });
     }
+    if (box && scrollMode === 'h') {
+      const pageW = box.clientWidth + 2 * parseFloat(box.firstElementChild.style.fontSize);
+      const max = box.scrollWidth - box.clientWidth;
+      if (dir > 0 && box.scrollLeft < max - 4) return box.scrollTo({ left: Math.min(max, Math.round(box.scrollLeft / pageW + 1) * pageW), behavior: 'smooth' });
+      if (dir < 0 && box.scrollLeft > 4) return box.scrollTo({ left: Math.max(0, Math.round(box.scrollLeft / pageW - 1) * pageW), behavior: 'smooth' });
+    }
     dir > 0 ? next() : prev();
   };
   const onKey = (e) => {
-    if (['ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); scrollOr(1); }
-    else if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); scrollOr(-1); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
-    else if (['ArrowLeft', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); step(1); }
+    else if (['ArrowUp', 'ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); step(-1); }
     else if (e.key === 'Escape') go('#/set/' + set.id);
   };
   let sx = null, sy = null;
@@ -675,7 +763,7 @@ function viewStage(id, page) {
   const te = (e) => {
     if (sx == null) return;
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)();
+    if (scrollMode !== 'h' && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)();
     sx = null;
   };
   let rt;
@@ -720,7 +808,6 @@ function viewSettings() {
     <h1>Settings</h1>
     <div class="card">
       <label class="row"><input type="checkbox" id="dark" ${settings.theme === 'dark' ? 'checked' : ''}> Dark stage theme</label>
-      <label class="row"><input type="checkbox" id="compact" ${settings.repeats === 'compact' ? 'checked' : ''}> Short repeats (a section played again shows its chords and first line only)</label>
       <label class="row"><input type="checkbox" id="lang2" ${settings.secondLang ? 'checked' : ''}> Show the second-language lines</label>
     </div>
     <div class="card">
@@ -734,9 +821,9 @@ function viewSettings() {
       <h2>On stage</h2>
       <p class="muted">Tap the right side of the screen (or swipe left) for the next song, the left side for the previous one, and the middle for Exit, Key −/+ and theme. On a phone, a long song scrolls; a pedal or the down arrow scrolls first, then moves to the next song. The screen stays awake while on stage.</p>
     </div>
+    <p class="version muted">Set Builder <span class="vnum">v${APP_VERSION}</span> · <a href="#/changelog">What's new</a></p>
   </main>`;
   $('#dark').onchange = (e) => { settings.theme = e.target.checked ? 'dark' : 'light'; saveSettings(); applyTheme(); };
-  $('#compact').onchange = (e) => { settings.repeats = e.target.checked ? 'compact' : 'full'; saveSettings(); };
   $('#lang2').onchange = (e) => { settings.secondLang = e.target.checked; saveSettings(); };
   $('#backup').onclick = () => download(`set-builder-backup-${today()}.json`, JSON.stringify({ app: 'set-builder', version: 1, songs, sets, settings }, null, 1), 'application/json');
   $('#restore').onchange = async (e) => {
@@ -758,6 +845,22 @@ function viewSettings() {
       $('#msg').textContent = 'That file is not a Set Builder backup.';
     }
   };
+}
+
+function viewChangelog() {
+  const label = { new: 'New', improved: 'Better', fixed: 'Fixed', removed: 'Removed' };
+  app.innerHTML = `${nav('settings')}
+  <main class="page">
+    <a class="back" href="#/settings">‹ Settings</a>
+    <h1>What's new</h1>
+    <p class="muted">You're on <b class="keybadge">v${APP_VERSION}</b></p>
+    <ol class="changelog">${CHANGELOG.map((r, i) => `
+      <li class="rel ${i === 0 ? 'latest' : ''}">
+        <div class="rel-head"><span class="vbadge">v${r.v}</span><span class="rel-title">${esc(r.title)}</span><span class="rel-date">${new Date(r.date + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+        <div class="card">${r.items.map(([t, text]) => `<div class="chg"><span class="tag ${t}">${label[t]}</span><span>${esc(text)}</span></div>`).join('')}</div>
+      </li>`).join('')}
+    </ol>
+  </main>`;
 }
 
 function download(name, text, type) {

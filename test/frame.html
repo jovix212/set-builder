@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;background:#333}iframe{border:0;display:block}</style>
+<iframe id="f"></iframe>
+<script>
+// Exact-size device frame for screenshots (headless Chrome has a minimum window width).
+const q = new URLSearchParams(location.search);
+const f = document.getElementById('f');
+f.style.width = (q.get('w') || 390) + 'px'; f.style.height = (q.get('h') || 844) + 'px';
+f.src = 'seed.html' + location.hash;
+</script>

@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:390px;height:844px}</style>
+<iframe id="f" src="seed.html#/stage/set1/2"></iframe><pre id="out"></pre>
+<script>
+const out = []; const f = document.getElementById('f');
+const snap = (t) => { const d = f.contentDocument; const inner = d.querySelector('.fit .inner'); const lns = [...d.querySelectorAll('.fit .ln')].map((e) => e.offsetWidth); out.push([t, inner && inner.style.fontSize, d.querySelector('.fit') && d.querySelector('.fit').className, Math.max(0, ...lns), inner && inner.clientWidth]); document.getElementById('out').textContent = JSON.stringify(out); };
+setTimeout(() => snap(1200), 1200); setTimeout(() => snap(3000), 3000);
+</script>

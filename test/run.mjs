@@ -27,5 +27,15 @@ console.log('---'); console.log(lines2.join('\n'));
 eq(L.parseFlowLine('V1 C V2 C B C').map(brief), ['S:verse1','S:chorus','S:verse2','S:chorus','S:bridge','S:chorus'], 'compact');
 eq(L.parseFlowLine('Verse 2 x 3').map(brief), ['S:verse2x3'], 'verse 2 x 3');
 eq(L.parseFlowLine('Build up a bit').map(brief)[0].startsWith('KEY'), false, 'not key change');
+// chords that look like section names
+eq(L.isHeaderLine('B5'), false, 'B5 is a chord');
+eq(L.isHeaderLine('C2'), false, 'C2 is a chord');
+eq(L.isHeaderLine('B5  E  F#'), false, 'chord line with B5');
+eq(L.isHeaderLine('C1'), true, 'C1 is chorus 1');
+eq(L.isHeaderLine('V1'), true, 'V1 is verse 1');
+eq(L.isHeaderLine('Bridge'), true, 'Bridge');
+{ const r = L.importChart('Verse 1\nE        B5\nSome words here\n\nB5\n\nChorus\nA   E\nMore words');
+  eq(L.parseBody(r.body).map((x) => x.type), ['verse', 'chorus'], 'B5 not a section'); }
+eq(L.parseBody('{c: Verse 1}\n[E]Hi\n{c: B5}\n{c: Chorus}\n[A]Yo').map((x) => x.type + ':' + x.lines.map((l) => l.kind).join(',')), ['verse:lyric,chords', 'chorus:lyric'], 'old {c: B5} becomes chords');
 console.log(fail ? `${fail} failed` : 'all passed');
 process.exit(fail ? 1 : 0);
