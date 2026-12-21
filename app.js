@@ -63,8 +63,15 @@ Than [Em]when we'd [D]first be[G]gun`,
 
 // ---------- version ----------
 // Versioning (Jx's rule): 0.0X for a new feature Jx asks for; fixes and refinements to it are 0.0X.Y.
-const APP_VERSION = '0.06.3';
+const APP_VERSION = '0.06.4';
 const CHANGELOG = [
+  {
+    v: '0.06.4', date: '2026-12-21', title: 'Share links open on every iPad and iPhone',
+    items: [
+      ['fixed', 'Some share links said "damaged or incomplete" on an iPad or iPhone with older software, because it could not unpack them. The app now unpacks them by itself, so they open on every device.'],
+      ['improved', 'A share link that works past today shows its date too, not only the time.'],
+    ],
+  },
   {
     v: '0.06.3', date: '2026-12-09', title: 'Tab bar at the same height everywhere',
     items: [
@@ -1044,7 +1051,11 @@ function viewSettings() {
 // ---------- share link ----------
 const isStandalone = () => window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const fmtTime = (ms) => {
+  const d = new Date(ms);
+  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${t}`;
+};
 
 function viewShare(scope, id) {
   const set = scope === 'set' ? setById(id) : null;

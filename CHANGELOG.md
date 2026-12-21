@@ -4,6 +4,10 @@ Feature releases are 0.0X; fixes and refinements to that feature are 0.0X.Y and 
 
 ## v0.06 · 9 Dec 2026 · Glass tab bar
 
+### v0.06.4 · 21 Dec 2026 · Share links open on every iPad and iPhone
+- **Fixed:** some share links said "damaged or incomplete" on an iPad or iPhone with older software (before iOS 16.4), because it could not unpack them. The app now unpacks them itself.
+- **Better:** a share link that works past today shows its date as well as the time.
+
 ### v0.06.3 · Tab bar at the same height everywhere
 - **Fixed:** in the Home Screen app the tab bar sat higher on short pages (Sets, Songs) than on Settings; it now sits at the same spot on every tab.
 
